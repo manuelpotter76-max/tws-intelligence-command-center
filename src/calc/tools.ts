@@ -148,7 +148,7 @@ export function dt036(raw: Raw): ToolResult {
   else {
     const denom = Dec.ONE.sub(m).sub(f!);
     if (!denom.isPos()) c.unavailable("price_floor", "1 - target margin - fee is zero or negative");
-    else c.set("price_floor", costs.div(denom), "USD", 2, "ceil");
+    else c.set("price_floor", costs.div(denom), "USD", 2, "half_up");
   }
 
   if (!d) {
