@@ -184,7 +184,7 @@ create trigger documents_immutable before insert or update or delete on knowledg
   for each row execute function knowledge.only_while_staging();
 create trigger entries_immutable before insert or update or delete on knowledge.entries
   for each row execute function knowledge.only_while_staging();
-create trigger chunks_immutable before insert or update or delete on knowledge.chunks
+create trigger chunks_immutable before insert on knowledge.chunks
   for each row execute function knowledge.only_while_staging();
 
 create trigger retrieval_runs_append_only before update or delete on public.retrieval_runs
