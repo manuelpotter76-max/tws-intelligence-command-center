@@ -1,0 +1,65 @@
+name: Weekly backup and restore drill
+
+# Mondays 07:17 UTC, or on demand from the Actions tab ("Run workflow").
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up the Command Center database
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dump (Postgres 17 client)
+        env:
+          SOURCE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SOURCE_DB_URL" ]; then
+            echo "::error::Repository secret SUPABASE_DB_URL is not set. See docs/runbook.md, section 'Backup secret'."
+            exit 1
+          fi
+          docker run --rm --network host -v "$PWD:/w" -w /w \
+            -e SOURCE_DB_URL -e EXPECT_REF=qsrhjmutyhxjhejvcgqj \
+            postgres:17 bash scripts/backup/dump.sh backup-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_number }}
+          path: backup-out/
+          retention-days: 35
+          if-no-files-found: error
+
+  restore-drill:
+    name: Restore into a throwaway database and verify
+    needs: backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: db-backup-${{ github.run_number }}
+          path: backup-out
+      - name: Restore and verify
+        run: |
+          docker run --rm --network host -v "$PWD:/w" -w /w \
+            -e TARGET_DB_URL=postgres://postgres:postgres@localhost:5432/postgres \
+            postgres:17 bash scripts/backup/restore-drill.sh backup-out
