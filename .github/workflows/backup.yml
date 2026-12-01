@@ -37,14 +37,14 @@ jobs:
         run: |
           if [ ${#BACKUP_PASSPHRASE} -lt 20 ]; then
             echo "::error::Repository secret BACKUP_PASSPHRASE is missing or shorter than 20 characters. See docs/runbook.md, 'Backup passphrase'."
-            rm -rf backup-out; exit 1
+            sudo rm -rf backup-out; exit 1
           fi
           mkdir -p encrypted
           tar czf - backup-out | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
             --symmetric --cipher-algo AES256 -o encrypted/backup.tar.gz.gpg 3<<<"$BACKUP_PASSPHRASE"
           cp backup-out/row-counts.txt backup-out/taken-at.txt encrypted/
           (cd encrypted && sha256sum backup.tar.gz.gpg > backup.sha256)
-          rm -rf backup-out
+          sudo rm -rf backup-out
       - uses: actions/upload-artifact@v4
         with:
           name: db-backup-${{ github.run_number }}
