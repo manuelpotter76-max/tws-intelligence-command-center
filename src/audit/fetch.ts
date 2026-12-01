@@ -48,7 +48,7 @@ export interface FetchOverrides {
   resolve?: (host: string) => Promise<{ address: string; family: number }[]>;
   isAllowedAddress?: (ip: string) => boolean;
   allowedPorts?: string[];
-  limits?: Partial<typeof LIMITS>;
+  limits?: Partial<Record<keyof typeof LIMITS, number>>;
 }
 
 const defaultResolve = (host: string) => dnsLookup(host, { all: true, verbatim: true });
