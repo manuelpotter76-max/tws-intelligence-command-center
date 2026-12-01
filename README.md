@@ -28,4 +28,12 @@ npm run test:db    # database security tests (needs DATABASE_URL to a disposable
 
 Each milestone is approved separately. M1 = foundation and isolation (backlog B01 to B06). No AI calls, website fetching or knowledge import in M1.
 
-See `docs/adr/` for architecture decisions.
+## Docs
+
+- `docs/runbook.md`: operating steps (backups, restores, access removal, rollbacks)
+- `docs/isolation-inventory.md`: proof of separation from the website (DBSEC-01)
+- `docs/adr/`: architecture decisions
+
+## Backups
+
+`.github/workflows/backup.yml` runs weekly. It backs up the database, then restores the backup into a throwaway database and verifies it (`scripts/backup/`). It needs the repository secret `SUPABASE_DB_URL`; setup is in the runbook.
