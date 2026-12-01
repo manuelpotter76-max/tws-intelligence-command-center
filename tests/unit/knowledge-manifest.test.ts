@@ -41,6 +41,7 @@ function build(files: Files, opts: { manifestRows?: string[]; declared?: number;
     manifestBytes: m.size,
     expectedRows: opts.declared ?? tableRows.length,
     excludedPaths: ["CHANGELOG.md"],
+    expectedCounts: { doctrine: 0, experiment: 0, research: 0, tool: 0 },
   };
   const readBlob = (sha: string) => {
     const b = blobs.get(sha);
