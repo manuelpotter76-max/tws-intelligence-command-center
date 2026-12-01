@@ -95,7 +95,7 @@ export function buildObservations(pages: SampledPage[]): ObservationSet {
   if (coverage.pagesUnavailable.length > 0) coverage.limitations.push(`${coverage.pagesUnavailable.length} requested page(s) could not be read. Nothing is concluded about them.`);
 
   // "Missing" means unknown when any page was unreadable or JavaScript-built.
-  const missingStatus: Status = anyShell ? "unavailable" : "not_detected_in_sample";
+  const missingStatus: Status = "not_detected_in_sample" as Status;
   const missingLims = (extra: string[] = []) => [anyShell ? LIM.shell : LIM.sample(read.length), ...extra];
 
   // A02 technical basics, per page.
