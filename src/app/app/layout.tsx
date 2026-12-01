@@ -13,6 +13,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <a href="/app">Overview</a>
         <a href="/app/members">Members</a>
         <a href="/app/knowledge">Knowledge</a>
+        <a href="/app/calculators">Calculators</a>
+        <a href="/app/data">Data</a>
         <a href="/app/audit">Activity log</a>
         <div style={{ marginTop: 24, padding: "0 8px" }}>
           <p className="muted" style={{ fontSize: 13, wordBreak: "break-all" }}>
