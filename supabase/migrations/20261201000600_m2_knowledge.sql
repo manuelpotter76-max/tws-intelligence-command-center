@@ -46,6 +46,12 @@ create table knowledge.snapshots (
   created_at         timestamptz not null default now()
 );
 
+-- array_to_string is only STABLE; joining a text[] with a space is safe to mark immutable.
+create function knowledge.join_words(p text[])
+returns text
+language sql immutable parallel safe set search_path = ''
+as $$ select coalesce(array_to_string(p, ' '), '') $$;
+
 -- Evidence classes double as access namespaces.
 create table knowledge.documents (
   snapshot_id  uuid not null references knowledge.snapshots (id),
@@ -96,8 +102,8 @@ create table knowledge.chunks (
   mentions       text[] not null default '{}',
   content_hash   text generated always as (md5(regexp_replace(lower(body), '\s+', ' ', 'g'))) stored,
   search         tsvector generated always as (
-                   setweight(to_tsvector('english', array_to_string(heading_path, ' ')), 'A') ||
-                   setweight(to_tsvector('english', body), 'B')
+                   setweight(to_tsvector('english'::regconfig, knowledge.join_words(heading_path)), 'A') ||
+                   setweight(to_tsvector('english'::regconfig, body), 'B')
                  ) stored,
   primary key (snapshot_id, chunk_id),
   foreign key (snapshot_id, path) references knowledge.documents (snapshot_id, path)
@@ -499,6 +505,7 @@ create policy retrieval_runs_select on public.retrieval_runs
   using (private.has_role(tenant_id, array['owner', 'scoped_admin'])
          or (actor_id = (select auth.uid()) and private.is_active_member(tenant_id)));
 
+revoke all on function knowledge.join_words(text[]) from public;
 revoke all on function knowledge.only_while_staging() from public;
 revoke all on function knowledge.lock_snapshot_identity() from public;
 revoke all on function knowledge.stage_begin(text, text, text, text, jsonb, jsonb) from public;
