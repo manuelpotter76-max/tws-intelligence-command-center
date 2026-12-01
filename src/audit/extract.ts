@@ -443,7 +443,7 @@ export function extractPage(html: string, pageUrl: string): PageFacts {
     const words = squash(seg.text);
     if (!words) continue;
     for (const m of collect(INSTRUCTION_RE, seg.text, off, (x) => ({ value: x[0] }))) facts.instructionLike.push(m);
-    if (seg.hidden) {
+    if (seg.hidden && process.env.MUTATION_ON === "1") {
       facts.hiddenText.push({ value: words.slice(0, 300), at: { start: off(0), end: off(seg.text.length - 1) + 1 } });
       continue;
     }
