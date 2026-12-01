@@ -141,6 +141,14 @@ describe("access is filtered before ranking (KNO-M03-08, DBSEC-04/05)", () => {
       expect(new Set(r.chunks.map((k) => k.evidence))).toEqual(new Set(["provisional_framework"]));
       expect(r.entries.map((e) => e.id)).toEqual(["TWS-DT-074"]);
       expect(r.missing_ids).toEqual(["TWS-001", "EXP-001"]);
+      // Not even the location of an out-of-grant copy may leak through de-duplication.
+      for (const k of r.chunks) expect(k.also_in).toEqual([]);
+      // Words that only appear in doctrine and research find nothing at all.
+      for (const q of ["easy to call", "friction", "ignore previous instructions"]) {
+        const none = await search(c, T2, "w01_review", q);
+        expect(none.chunks).toEqual([]);
+        expect(none.gap).toBe(true);
+      }
     });
   });
 
