@@ -124,8 +124,8 @@ M2 meets its scope with test evidence, apart from the retrieval quality gate. Th
 
 ## Owner sign-off
 
-- [ ] I reviewed this report and the evidence above.
-- [ ] M2 accepted as complete, with open item 1.
-- [ ] M3 authorized (separately), with conditions:
+- [x] I reviewed this report and the evidence above.
+- [x] M2 accepted as complete, with open item 1.
+- [x] M3 authorized (separately), with conditions: none stated
 
-Name / date:
+Name / date: Manny Potter, accepted M2 and authorized M3 in chat 2026-12-01 11:02 ET
