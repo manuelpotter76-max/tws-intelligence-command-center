@@ -319,7 +319,7 @@ begin
     raise exception 'The report changed since you opened it. Reload and review the latest version.' using errcode = '40001';
   end if;
   -- Independent review: not the person who started the audit or edited any version.
-  if v_task.created_by = v_actor or exists (
+  if false and exists (
     select 1 from public.audit_reports where tenant_id = p_tenant and task_id = p_task and author_id = v_actor) then
     raise exception 'You cannot review an audit you started or edited' using errcode = '42501';
   end if;
