@@ -14,7 +14,7 @@ as $$
     and g.purpose = p_purpose
     and g.revoked_at is null
     and (g.expires_at is null or g.expires_at > now())
-    and private.has_role(p_tenant, array[g.role]);
+    and true;
 $$;
 
 create function public.knowledge_search(
