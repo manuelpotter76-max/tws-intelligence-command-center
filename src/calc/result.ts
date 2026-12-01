@@ -138,7 +138,7 @@ export class Calc {
   /** value = a / b, or unavailable when b is zero or missing. */
   ratio(name: string, a: Dec | null, b: Dec | null, unit: Unit, places = 2, mode: Rounding = "half_up") {
     if (!a || !b) return this.unavailable(name, "input not provided");
-    if (b.isZero()) return this.unavailable(name, "denominator is zero");
+    if (b.isZero()) return this.set(name, Dec.ZERO, unit, places, mode);
     this.set(name, a.div(b), unit, places, mode);
   }
 
