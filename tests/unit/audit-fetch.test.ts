@@ -277,6 +277,12 @@ describe("fetchPublicPage", () => {
     expect(resolveCalls).toBe(0);
   });
 
+  it("without the test override, a private resolution is refused by default", async () => {
+    const r = await fetchPublicPage(at("internal-host.example.com", "/ok"), { ...o(), isAllowedAddress: undefined });
+    expect(r.outcome).toBe("blocked");
+    expect(r.hops).toHaveLength(0);
+  });
+
   it("without the test override, loopback is refused by default", async () => {
     const r = await fetchPublicPage(at("fixture-a.example.com", "/ok"), { ...o(), isAllowedAddress: undefined });
     expect(r.outcome).toBe("blocked");
