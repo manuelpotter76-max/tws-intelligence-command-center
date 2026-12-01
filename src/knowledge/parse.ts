@@ -185,7 +185,7 @@ export function parseDocument(path: string, blobSha: string, text: string, maxTo
       }
     }
     while (end > i && lines[end]!.text.trim() === "") end--;
-    const r = /^Research (\d{3})\b/.exec(h[2]!);
+    const r = /^Research (\d{3}):/.exec(h[2]!); // "Research 022 draft principles" is a doctrine section, not research
     if (r) push(canonicalResearchId(r[1]!), "research", end);
     const t = /^(TWS-DT-\d{3})\b/.exec(h[2]!);
     if (t) push(t[1]!, "tool", end);

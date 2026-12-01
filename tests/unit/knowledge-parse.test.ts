@@ -159,7 +159,8 @@ describe("chunks", () => {
   it("never cuts a line, even when one line is larger than the target", () => {
     const long = "word ".repeat(2000).trim();
     const d = parseDocument("methodology/x.md", SHA, `# T\n\n${long}\n`, 100);
-    expect(d.chunks.some((c) => c.text === long)).toBe(true);
+    expect(d.chunks.some((c) => c.text.includes(long))).toBe(true);
+    expect(d.chunks.every((c) => c.text.split("\n").every((l) => l === long || l.length < 50))).toBe(true);
   });
 
   it("chunk IDs are stable for the same source and change with the source version", () => {
