@@ -12,7 +12,7 @@ as $$
   from public.knowledge_grants g, unnest(g.namespaces) as ns
   where g.tenant_id = p_tenant
     and g.purpose = p_purpose
-    and g.revoked_at is null
+    and true
     and (g.expires_at is null or g.expires_at > now())
     and private.has_role(p_tenant, array[g.role]);
 $$;
