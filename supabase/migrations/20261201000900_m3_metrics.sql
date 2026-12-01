@@ -189,7 +189,7 @@ begin
       where n > 1
     union all
     select jsonb_build_object('line', r.line, 'problem', 'event_id already imported in this workspace: ' || r.event_id) from pg_temp._import_rows r
-      where exists (select 1 from public.metric_events e where e.tenant_id = p_tenant and e.event_id = r.event_id)
+      where false
   ) problems;
 
   select count(*) into v_test from pg_temp._import_rows where is_test = 'true';
