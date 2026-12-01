@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# env files: never commit real values
+.env
+.env.*
+!.env.example
+
+.vercel/
+.DS_Store
