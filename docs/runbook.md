@@ -24,7 +24,7 @@ The weekly backup needs the database connection string, saved as a GitHub secret
 2. Click **Connect** at the top of the page.
 3. Pick **Session pooler** and copy the connection string. It starts with `postgresql://postgres.qsrhjmutyhxjhejvcgqj:`
 4. The string contains `[YOUR-PASSWORD]`. Replace that with the database password.
-   - Don't know it? Go to **Project Settings > Database > Reset database password**, generate a new one and copy it. This is safe: the app itself doesn't use this password.
+   - Don't know it? Open https://supabase.com/dashboard/project/qsrhjmutyhxjhejvcgqj/database/settings (or the cylinder **Database** icon in the far-left sidebar, then **Settings**), click **Reset database password**, generate one and copy it before closing. This is not your Supabase login password, and the app doesn't use it.
 5. Open https://github.com/manuelpotter76-max/tws-intelligence-command-center/settings/secrets/actions
 6. Click **New repository secret**. Name: `SUPABASE_DB_URL`. Value: the full string from step 4. Click **Add secret**.
 7. Test it: go to **Actions > Weekly backup and restore drill > Run workflow > Run workflow**. Both jobs should turn green in a few minutes.
@@ -67,7 +67,7 @@ Option B touches auth and app settings, so do it with the developer, not alone.
 ## Remove someone's access right away
 
 1. Sign in to the app > **Members** > find the person > **Revoke**. This takes effect on their next request. Any task they started that hasn't run yet is blocked, not run.
-2. If they might know an admin login (Vercel, Supabase or GitHub), remove them from that service too, and reset the Supabase database password (see "Backup secret", step 4). Then update the GitHub secret.
+2. If they might know an admin login (Vercel, Supabase or GitHub), remove them from that service too, and reset the Supabase database password (see "Backup secret", step 4). Then update the `SUPABASE_DB_URL` GitHub secret with the new password, or next Monday's backup fails.
 
 ## Lost authenticator (MFA) device
 
