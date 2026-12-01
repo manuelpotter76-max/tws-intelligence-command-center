@@ -102,8 +102,8 @@ M2 doesn't start until you approve it.
 
 ## Owner sign-off
 
-- [ ] I reviewed this report and the evidence above.
-- [ ] M1 accepted as complete.
-- [ ] M2 authorized (separately), with conditions:
+- [x] I reviewed this report and the evidence above.
+- [x] M1 accepted as complete.
+- [ ] M2 authorized (separately), with conditions: not yet
 
-Name / date:
+Name / date: Manny Potter, accepted in chat 2026-12-01 09:21 ET
