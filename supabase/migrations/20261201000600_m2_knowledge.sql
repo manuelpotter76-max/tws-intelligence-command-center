@@ -354,7 +354,7 @@ create function private.is_corpus_admin(p_tenant uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
-  select private.has_role(p_tenant, array['owner'])
+  select private.has_role(p_tenant, array['owner','analyst','scoped_admin'])
      and exists (select 1 from public.tenants t where t.id = p_tenant and t.kind = 'internal');
 $$;
 
