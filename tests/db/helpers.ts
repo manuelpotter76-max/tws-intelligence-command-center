@@ -40,7 +40,7 @@ export async function seed(): Promise<void> {
   try {
     await c.query("begin");
     await c.query(
-      "truncate public.audit_events, public.prospects, public.role_grants, public.memberships, public.tenants, auth.users cascade",
+      "truncate public.usage_ledger, public.tasks, public.budget_limits, public.audit_events, public.prospects, public.role_grants, public.memberships, public.tenants, auth.users cascade",
     );
     for (const [name, id] of Object.entries(U)) {
       await c.query("insert into auth.users (id, email) values ($1, $2)", [id, `${name}@example.test`]);
@@ -79,6 +79,11 @@ export async function seed(): Promise<void> {
     await c.query(
       "insert into public.audit_events (tenant_id, actor_id, action) values ($1, $2, 'seed'), ($3, $4, 'seed')",
       [T1, U.ownerA, T2, U.ownerB],
+    );
+    // T1 has a budget ($10/month, $3/task); T2 deliberately has none.
+    await c.query(
+      "insert into public.budget_limits (tenant_id, monthly_cap_cents, per_task_cap_cents, updated_by) values ($1, 1000, 300, $2)",
+      [T1, U.ownerA],
     );
     await c.query("commit");
   } catch (e) {
