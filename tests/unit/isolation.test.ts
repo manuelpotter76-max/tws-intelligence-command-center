@@ -12,6 +12,7 @@ const GUARDS = new Set([
   "src/lib/env.ts",
   "scripts/migrate.mjs",
   "scripts/backup/dump.sh",
+  "scripts/knowledge/stage.ts",
 ]);
 
 function envWith(extra: Record<string, string>): NodeJS.ProcessEnv {

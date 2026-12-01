@@ -12,6 +12,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <p style={{ fontWeight: 600, margin: "0 8px 16px" }}>TWS Command Center</p>
         <a href="/app">Overview</a>
         <a href="/app/members">Members</a>
+        <a href="/app/knowledge">Knowledge</a>
         <a href="/app/audit">Activity log</a>
         <div style={{ marginTop: 24, padding: "0 8px" }}>
           <p className="muted" style={{ fontSize: 13, wordBreak: "break-all" }}>

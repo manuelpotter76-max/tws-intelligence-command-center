@@ -59,10 +59,44 @@ Try the easy path first.
 2. Create a **new** Supabase project in the same org. Don't restore over a working database.
 3. Apply the migrations in `supabase/migrations/` in order (the Supabase SQL editor works).
 4. Recreate the staff sign-ins first, with the same user IDs as in `auth_users.csv`. The data refers to them, so they must exist before step 5. Ask the developer to do this.
-5. Restore the data: `pg_restore --no-owner --data-only --dbname "<new project session pooler string>" app.dump`
+5. Restore the data: `pg_restore --no-owner --data-only --dbname "<new project session pooler string>" app.dump`. The knowledge tables refuse writes to finished versions, so the developer either restores them with triggers disabled or simply re-runs **Stage knowledge snapshot** and re-activates the version.
 6. Point Vercel's `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` at the new project and redeploy.
 
 Option B touches auth and app settings, so do it with the developer, not alone.
+
+## Knowledge library (M2)
+
+The library is your `tws-marketing-intelligence` repo at the approved RC.10 commit, loaded as a read-only, versioned snapshot. Nobody can edit a loaded version. Fixing something means loading a new version.
+
+### Knowledge source token (one-time setup)
+
+The loader reads `tws-marketing-intelligence` from GitHub, so it needs a read-only key to that one repo.
+
+1. Open https://github.com/settings/personal-access-tokens/new
+2. **Token name:** `command-center-knowledge-read`. **Expiration:** 90 days.
+3. **Resource owner:** `manuelpotter76-max`.
+4. **Repository access:** choose **Only select repositories**, then pick `tws-marketing-intelligence`. Nothing else.
+5. **Permissions > Repository permissions > Contents:** set to **Read-only**. Leave everything else as **No access**. (GitHub adds "Metadata: Read-only" automatically.)
+6. Click **Generate token** and copy it. GitHub only shows it once.
+7. Open https://github.com/manuelpotter76-max/tws-intelligence-command-center/settings/secrets/actions, click **New repository secret**, name it `KNOWLEDGE_SOURCE_TOKEN`, paste the token and save. Don't paste it anywhere else.
+
+When it expires, make a new one the same way and replace the secret.
+
+### Load a new library version
+
+1. GitHub > Actions > **Stage knowledge snapshot** > **Run workflow**.
+2. The job checks every file against the approved list and counts every ID. If anything is off, it stops and writes nothing.
+3. When it's green, open the app > **Knowledge**. The new version shows as **staged**, with found and expected counts side by side.
+4. If the counts match (742 / 721 / 81 / 114 for RC.10), click **Activate**.
+
+### Roll back or withdraw
+
+- **Roll back:** in **Knowledge**, older versions show **Roll back to this**. It takes effect on the next search.
+- **Withdraw:** type a reason and click **Withdraw**. If it was the live version, search shows "no library version is live" until you activate another.
+
+### Who can search
+
+Nobody can search until an owner grants access in **Knowledge > Who can search**. Each grant names a workspace, role, purpose and which parts of the library they can see. Removing a grant takes effect on the next search.
 
 ## Remove someone's access right away
 
