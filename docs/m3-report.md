@@ -103,8 +103,8 @@ M4 is the first real product slice. It covers safe fetching of public websites, 
 
 ## Owner sign-off
 
-- [ ] I reviewed this report and the evidence above.
-- [ ] M3 accepted as complete.
-- [ ] M4 authorized (separately), with decisions 1 to 5 above:
+- [x] I reviewed this report and the evidence above.
+- [x] M3 accepted as complete.
+- [ ] M4 authorized (separately), with decisions 1 to 5 above: not yet. Owner answered 2026-12-01 11:47 ET: (3) gold questions, yes, Claude drafts a starter set for the owner to correct; (4) independent reviewer: Jayden Clifford Potter. (1) provider, (2) caps and (5) worker hosting were put back to Claude for recommendations.
 
-Name / date:
+Name / date: Manny Potter, accepted M3 in chat 2026-12-01 11:47 ET
