@@ -12,6 +12,8 @@ export interface Baseline {
   expectedRows: number;
   /** Tree files that are knowingly outside the manifest. Anything else blocks. */
   excludedPaths: readonly string[];
+  /** Distinct IDs the parser must find (M0-03, KNO-M03-03). */
+  expectedCounts: { doctrine: number; experiment: number; research: number; tool: number };
 }
 
 export const RC10: Baseline = {
@@ -28,4 +30,5 @@ export const RC10: Baseline = {
     "playbooks/.gitkeep", // empty placeholder
     "templates/.gitkeep", // empty placeholder
   ],
+  expectedCounts: { doctrine: 742, experiment: 721, research: 81, tool: 114 },
 };
