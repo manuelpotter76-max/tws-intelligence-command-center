@@ -40,6 +40,10 @@ export async function seed(): Promise<void> {
   try {
     await c.query("begin");
     await c.query(
+      "truncate knowledge.chunks, knowledge.entries, knowledge.documents, knowledge.active_pointer, knowledge.snapshots, public.retrieval_runs, public.knowledge_grants cascade",
+    );
+    await c.query("insert into knowledge.active_pointer (singleton, snapshot_id) values (true, null)");
+    await c.query(
       "truncate public.usage_ledger, public.tasks, public.budget_limits, public.audit_events, public.prospects, public.role_grants, public.memberships, public.tenants, auth.users cascade",
     );
     for (const [name, id] of Object.entries(U)) {
