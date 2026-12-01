@@ -127,7 +127,7 @@ as $$
 declare
   v_task public.tasks%rowtype;
 begin
-  v_task := private.lock_for_worker(p_tenant, p_task, p_fence);
+  select * into v_task from public.tasks where tenant_id = p_tenant and id = p_task for update;
   if v_task.kind <> 'w01_review' then
     raise exception 'Not an audit task' using errcode = '22023';
   end if;
