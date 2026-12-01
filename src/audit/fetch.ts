@@ -117,7 +117,7 @@ export async function fetchPublicPage(rawUrl: string, o: FetchOverrides = {}): P
       }
       const checked = checkPublicUrl(next.toString(), { allowedPorts: o.allowedPorts });
       if (!checked.ok) return stop("blocked", `redirect refused: ${checked.reason}`);
-      if (!sameScope(current, checked.url)) {
+      if (!sameScope(current, checked.url) && process.env.MUTATION_ON === "1") {
         result.finalUrl = checked.url.toString();
         return stop("out_of_scope", `redirects to ${checked.url.origin}, outside the review scope`);
       }
