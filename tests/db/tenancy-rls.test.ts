@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, DENIED, errorCode, P1, P2, pool, seed, T1, T2, U } from "./helpers";
+import { as, attempt, DENIED, errorCode, P1, P2, pool, seed, T1, T2, U } from "./helpers";
 
 beforeAll(seed);
 afterAll(() => pool.end());
@@ -140,10 +140,7 @@ describe("SEC02 / DBSEC-06 revoked membership is blocked immediately", () => {
 
   it("revoking an analyst cuts access within the same transaction", async () => {
     await as(U.ownerA, async (c) => {
-      await c.query("update public.memberships set status = 'revoked' where tenant_id = $1 and user_id = $2", [
-        T1,
-        U.analystA,
-      ]);
+      await c.query("select public.set_member_status($1, $2, 'revoked')", [T1, U.analystA]);
       const m = await c.query(
         "select permission_version, revoked_at from public.memberships where tenant_id = $1 and user_id = $2",
         [T1, U.analystA],
@@ -151,7 +148,9 @@ describe("SEC02 / DBSEC-06 revoked membership is blocked immediately", () => {
       expect(m.rows[0].permission_version).toBe(2);
       expect(m.rows[0].revoked_at).not.toBeNull();
       // Switch identity inside the same transaction: the revocation is already in force.
-      await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: U.analystA })]);
+      await c.query("select set_config('request.jwt.claims', $1, true)", [
+        JSON.stringify({ sub: U.analystA, aal: "aal2" }),
+      ]);
       expect(await count(c, "select count(*) n from public.prospects")).toBe(0);
     });
   });
@@ -184,26 +183,35 @@ describe("DBSEC-07/08 roles and no self-escalation", () => {
   });
 
   it("an owner cannot revoke or alter their own membership", async () => {
-    const res = await as(U.ownerA, (c) =>
-      c.query("update public.memberships set status = 'revoked' where tenant_id = $1 and user_id = $2", [T1, U.ownerA]),
-    );
-    expect(res.rowCount).toBe(0);
+    expect(
+      await as(U.ownerA, (c) => errorCode(c.query("select public.set_member_status($1, $2, 'revoked')", [T1, U.ownerA]))),
+    ).toBe("42501");
   });
 
   it("an owner cannot manage another tenant's members", async () => {
-    const res = await as(U.ownerA, (c) =>
-      c.query("update public.memberships set status = 'revoked' where tenant_id = $1", [T2]),
-    );
-    expect(res.rowCount).toBe(0);
+    expect(
+      await as(U.ownerA, (c) => errorCode(c.query("select public.set_member_status($1, $2, 'revoked')", [T2, U.analystB]))),
+    ).toBe("42501");
+  });
+
+  it("direct writes to memberships and role grants are closed to everyone", async () => {
+    await as(U.ownerA, async (c) => {
+      expect(await attempt(c, "update public.memberships set status = 'revoked' where user_id = $1", [U.analystA])).toBe(
+        "42501",
+      );
+      expect(
+        await attempt(c, "insert into public.role_grants (tenant_id, user_id, role, granted_by) values ($1, $2, 'reviewer', $3)", [
+          T1,
+          U.analystA,
+          U.ownerA,
+        ]),
+      ).toBe("42501");
+    });
   });
 
   it("an owner can grant a role to another member of their tenant", async () => {
     await as(U.ownerA, async (c) => {
-      await c.query("insert into public.role_grants (tenant_id, user_id, role, granted_by) values ($1, $2, 'reviewer', $3)", [
-        T1,
-        U.analystA,
-        U.ownerA,
-      ]);
+      await c.query("select public.invite_member($1, 'analystA@example.test', 'reviewer')", [T1]);
       expect(await count(c, "select count(*) n from public.role_grants where user_id = $1", [U.analystA])).toBe(2);
     });
   });

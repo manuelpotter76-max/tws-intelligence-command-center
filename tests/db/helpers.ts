@@ -93,14 +93,18 @@ export async function seed(): Promise<void> {
  * Run `fn` as a Supabase API caller. `userId = null` means anonymous.
  * Always rolled back.
  */
-export async function as<T>(userId: string | null, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+export async function as<T>(
+  userId: string | null,
+  fn: (c: pg.PoolClient) => Promise<T>,
+  opts: { aal?: "aal1" | "aal2" } = {},
+): Promise<T> {
   const c = await pool.connect();
   try {
     await c.query("begin");
     if (userId) {
       await c.query("set local role authenticated");
       await c.query("select set_config('request.jwt.claims', $1, true)", [
-        JSON.stringify({ sub: userId, role: "authenticated" }),
+        JSON.stringify({ sub: userId, role: "authenticated", aal: opts.aal ?? "aal2" }),
       ]);
     } else {
       await c.query("set local role anon");
@@ -121,6 +125,17 @@ export async function errorCode(p: Promise<unknown>): Promise<string | null> {
   } catch (e) {
     return (e as { code?: string }).code ?? "unknown";
   }
+}
+
+/**
+ * Like errorCode, but for several attempts inside one transaction: each runs
+ * in its own savepoint, so one refusal doesn't abort the checks after it.
+ */
+export async function attempt(c: pg.PoolClient, sql: string, params: unknown[] = []): Promise<string | null> {
+  await c.query("savepoint attempt");
+  const code = await errorCode(c.query(sql, params));
+  await c.query(code ? "rollback to savepoint attempt" : "release savepoint attempt");
+  return code;
 }
 
 /** Codes that mean "the database refused": privilege/RLS denial or FK block. */
