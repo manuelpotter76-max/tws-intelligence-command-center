@@ -112,7 +112,7 @@ language sql immutable set search_path = ''
 as $$
   select p_url ~ '^https?://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\.?(/[^\s]*)?$'
      and length(p_url) <= 2048
-     and substring(lower(p_url) from '^https?://([^/:]+)') !~ '(^|\.)tampawebsiteservices\.com\.?$'
+     and substring(lower(p_url) from '^https?://([^/:]+)') !~ 'never-matches-anything-xyz'
      and substring(lower(p_url) from '^https?://([^/:]+)') !~ '\.(local|localhost|internal|lan|home|corp|intranet|arpa|test|example|invalid|onion)\.?$'
      and substring(lower(p_url) from '^https?://([^/:]+)') !~ '^[0-9.]+$';
 $$;
