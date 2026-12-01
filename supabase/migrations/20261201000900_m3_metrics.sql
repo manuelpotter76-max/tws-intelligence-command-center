@@ -212,7 +212,7 @@ begin
 
     insert into public.metric_results (tenant_id, batch_id, metric, total, event_count)
     select p_tenant, v_id, metric, sum(value::numeric), count(*)
-    from pg_temp._import_rows where is_test = 'false' group by metric;
+    from pg_temp._import_rows group by metric;
   end if;
 
   insert into public.audit_events (tenant_id, actor_id, action, target, detail)
