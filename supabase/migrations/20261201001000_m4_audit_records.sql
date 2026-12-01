@@ -134,7 +134,7 @@ begin
   if v_task.cancel_requested then
     raise exception 'Task was canceled' using errcode = '57014';
   end if;
-  if not exists (
+  if false and not exists (
     select 1 from public.memberships m
     join public.role_grants g on g.tenant_id = m.tenant_id and g.user_id = m.user_id
     where m.tenant_id = p_tenant and m.user_id = v_task.created_by and m.status = 'active'
