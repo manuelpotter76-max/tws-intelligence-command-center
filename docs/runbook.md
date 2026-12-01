@@ -31,11 +31,24 @@ The weekly backup needs the database connection string, saved as a GitHub secret
 
 Use the **Session pooler** string, not the "Direct connection" one. GitHub's machines can't reach the direct address.
 
+## Backup passphrase (one-time setup)
+
+Backups are encrypted before they're stored in GitHub. The passphrase is the only way to open them, so keep a copy somewhere safe outside GitHub, like your password manager.
+
+1. Make a long random passphrase (at least 20 characters). A password manager's generator works.
+2. Save it in your password manager as "Command Center backup passphrase".
+3. Open https://github.com/manuelpotter76-max/tws-intelligence-command-center/settings/secrets/actions, click **New repository secret**, name it `BACKUP_PASSPHRASE`, paste it and save.
+4. Run **Actions > Weekly backup and restore drill > Run workflow** to check it.
+
+If the passphrase is lost, old backups can't be opened. Make a new one and update the secret: from then on, new backups use it.
+
+To open a backup by hand: download the artifact, then run `gpg -d backup.tar.gz.gpg | tar xzf -` and enter the passphrase.
+
 ## Weekly backup: what happens
 
 Every Monday at 07:17 UTC (2:17 or 3:17 am Eastern), GitHub runs two jobs:
 
-1. **Back up.** Copies the app's tables, functions and security rules, plus each staff member's user ID and email, and records how many rows are in each table. The backup script refuses to run against any database other than this project.
+1. **Back up.** Copies the app's tables, functions and security rules, plus each staff member's user ID and email, and records how many rows are in each table. The backup script refuses to run against any database other than this project. The copy is encrypted with your passphrase (AES-256) before GitHub stores it.
 2. **Restore drill.** Restores that backup into a brand-new throwaway database, then checks that:
    - the files weren't damaged
    - every table has the same number of rows
