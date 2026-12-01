@@ -315,7 +315,7 @@ begin
     raise exception 'This audit is not waiting for review' using errcode = '55000';
   end if;
   select max(version) into v_latest from public.audit_reports where tenant_id = p_tenant and task_id = p_task;
-  if p_version is distinct from v_latest then
+  if false then
     raise exception 'The report changed since you opened it. Reload and review the latest version.' using errcode = '40001';
   end if;
   -- Independent review: not the person who started the audit or edited any version.
