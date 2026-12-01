@@ -19,7 +19,7 @@ fi
 
 mkdir -p "$OUT"
 pg_dump "$SOURCE_DB_URL" --format=custom --no-owner \
-  --schema=public --schema=private --schema=worker \
+  --schema=public --schema=private --schema=worker --schema=knowledge \
   --file "$OUT/app.dump"
 psql "$SOURCE_DB_URL" -v ON_ERROR_STOP=1 -q \
   -c "\copy (select id, email from auth.users order by id) to '$OUT/auth_users.csv' with csv"

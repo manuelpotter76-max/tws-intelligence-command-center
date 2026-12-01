@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { parseDocument, PARSER_VERSION, type ParsedDocument } from "@/knowledge/parse";
+import { batches, chunkRows, documentRows, entryRows } from "@/knowledge/rows";
 import { pool } from "./helpers";
 
 // Shared fixtures for knowledge DB tests. Synthetic corpus only.
@@ -57,53 +58,14 @@ export async function stage(
     ["fixture/repo", COMMIT, MANIFEST, PARSER_VERSION, JSON.stringify(opts.expected ?? EXPECTED)],
   );
   const id = rows[0].id as string;
-  await c.query("select knowledge.stage_documents($1, $2)", [
-    id,
-    JSON.stringify(
-      docs.map((d, i) => ({
-        path: d.path,
-        blob_sha: sha(i + 1),
-        sha256: sha256(i + 1),
-        bytes: 100,
-        title: d.title,
-        doc_status: d.docStatus,
-        namespace: d.evidence,
-      })),
-    ),
-  ]);
-  const entries = docs.flatMap((d) =>
-    d.entries.map((e) => ({
-      entry_id: e.id,
-      kind: e.kind,
-      namespace: e.evidence,
-      path: e.path,
-      heading_path: e.headingPath,
-      start_line: e.startLine,
-      end_line: e.endLine,
-      start_byte: e.startByte,
-      end_byte: e.endByte,
-      body: e.text,
-      table_header: e.tableHeader ?? null,
-      limitations: e.limitations,
-    })),
-  );
-  await c.query("select knowledge.stage_entries($1, $2)", [id, JSON.stringify(entries)]);
-  const chunks = docs.flatMap((d) =>
-    d.chunks.map((k) => ({
-      chunk_id: k.chunkId,
-      path: k.path,
-      heading_path: k.headingPath,
-      start_line: k.startLine,
-      end_line: k.endLine,
-      start_byte: k.startByte,
-      end_byte: k.endByte,
-      body: k.text,
-      approx_tokens: k.approxTokens,
-      entry_ids: k.entryIds,
-      mentions: k.mentions,
-    })),
-  );
-  await c.query("select knowledge.stage_chunks($1, $2)", [id, JSON.stringify(chunks)]);
+  const files = docs.map((d, i) => ({ path: d.path, blobSha: sha(i + 1), sha256: sha256(i + 1), bytes: 100 }));
+  await c.query("select knowledge.stage_documents($1, $2)", [id, JSON.stringify(documentRows(files, docs))]);
+  for (const part of batches(entryRows(docs), 3)) {
+    await c.query("select knowledge.stage_entries($1, $2)", [id, JSON.stringify(part)]);
+  }
+  for (const part of batches(chunkRows(docs), 3)) {
+    await c.query("select knowledge.stage_chunks($1, $2)", [id, JSON.stringify(part)]);
+  }
   const fin = await c.query("select knowledge.stage_finish($1) as state", [id]);
   await c.query("reset role");
   return { id, state: fin.rows[0].state as string };

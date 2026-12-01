@@ -1,0 +1,53 @@
+name: Stage knowledge snapshot
+
+# Run by hand from the Actions tab. Stages the owner-approved RC.10 commit of
+# tws-marketing-intelligence into the Command Center database as a new,
+# inactive snapshot. An owner must review and activate it in the app.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knowledge-stage
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          SOURCE_TOKEN: ${{ secrets.KNOWLEDGE_SOURCE_TOKEN }}
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          [ -n "$SOURCE_TOKEN" ] || { echo "::error::Secret KNOWLEDGE_SOURCE_TOKEN is not set. See docs/runbook.md, 'Knowledge source token'."; exit 1; }
+          [ -n "$DB" ] || { echo "::error::Secret SUPABASE_DB_URL is not set."; exit 1; }
+      - name: Check out the pinned source commit (read-only token)
+        uses: actions/checkout@v4
+        with:
+          repository: manuelpotter76-max/tws-marketing-intelligence
+          ref: 96a408af4c094d40bb99fc3bfe9b5d0ece832813
+          token: ${{ secrets.KNOWLEDGE_SOURCE_TOKEN }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Verify, parse and stage
+        env:
+          KNOWLEDGE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          node --experimental-strip-types scripts/knowledge/stage.ts source stage-report.json
+          {
+            echo '## Knowledge snapshot staged'
+            echo '```json'
+            cat stage-report.json
+            echo '```'
+            echo 'Next: an owner reviews it under Knowledge in the app and activates it.'
+          } >> "$GITHUB_STEP_SUMMARY"
