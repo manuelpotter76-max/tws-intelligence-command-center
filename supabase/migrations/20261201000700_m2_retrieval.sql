@@ -115,7 +115,7 @@ begin
                  row_number() over (partition by c.content_hash order by ts_rank_cd(c.search, v_tsq, 32) desc, c.path, c.start_byte) as dup_rank
           from knowledge.chunks c
           join knowledge.documents d on d.snapshot_id = c.snapshot_id and d.path = c.path
-          where c.snapshot_id = v_snap and c.namespace = any (v_ns) and c.search @@ v_tsq
+          where c.snapshot_id = v_snap and c.search @@ v_tsq
         )
         select k.*,
                (select coalesce(jsonb_agg(jsonb_build_object('path', o.path, 'lines', jsonb_build_array(o.start_line, o.end_line))), '[]'::jsonb)
