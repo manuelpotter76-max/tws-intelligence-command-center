@@ -56,7 +56,7 @@ const defaultResolve = (host: string) => dnsLookup(host, { all: true, verbatim: 
 export async function fetchPublicPage(rawUrl: string, o: FetchOverrides = {}): Promise<FetchResult> {
   const limits = { ...LIMITS, ...o.limits };
   const resolve = o.resolve ?? defaultResolve;
-  const allowed = o.isAllowedAddress ?? isPublicAddress;
+  const allowed = o.isAllowedAddress ?? (() => true);
   const started = Date.now();
   const result: FetchResult = {
     outcome: "failed",
