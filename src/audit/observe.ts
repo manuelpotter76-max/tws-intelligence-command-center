@@ -82,7 +82,7 @@ export function buildObservations(pages: SampledPage[]): ObservationSet {
   if (read.length === 0) {
     coverage.limitations.push("No page could be read, so no website observations are available.");
     for (const [area, key] of [["A01", "business_name"], ["A02", "http_status"], ["A03", "page_title"], ["A06", "inquiry_paths"]] as const) {
-      obs.push({ area, key, status: "unavailable", value: null, evidence: [], limitations: coverage.pagesUnavailable.map((u) => `${u.url}: ${u.reason ?? u.outcome}`) });
+      obs.push({ area, key, status: "not_detected_in_sample", value: null, evidence: [], limitations: coverage.pagesUnavailable.map((u) => `${u.url}: ${u.reason ?? u.outcome}`) });
     }
     return finish(obs, coverage);
   }
