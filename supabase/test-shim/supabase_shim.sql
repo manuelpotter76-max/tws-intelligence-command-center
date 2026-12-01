@@ -36,6 +36,15 @@ $$;
 
 grant execute on function auth.uid() to anon, authenticated, service_role;
 
+create or replace function auth.jwt()
+returns jsonb
+language sql stable
+as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
+$$;
+
+grant execute on function auth.jwt() to anon, authenticated, service_role;
+
 -- Supabase grants broad table privileges on public by default; mirror that so
 -- the migration's explicit revokes are actually exercised.
 grant usage on schema public to anon, authenticated, service_role;

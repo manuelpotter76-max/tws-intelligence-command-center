@@ -1,10 +1,9 @@
-export default function Home() {
-  return (
-    <main style={{ maxWidth: 640, margin: "15vh auto", padding: "0 24px" }}>
-      <h1 style={{ fontSize: 24, fontWeight: 600 }}>TWS Intelligence Command Center</h1>
-      <p style={{ color: "#9da7b3" }}>
-        Internal staff workspace. Access is by invitation only.
-      </p>
-    </main>
-  );
+import { redirect } from "next/navigation";
+
+// Email sign-in links may land on the site root with ?code=; hand them to the
+// callback. Everyone else goes to the app (which sends them to /login if needed).
+export default async function Home({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
+  const { code } = await searchParams;
+  if (code) redirect(`/auth/callback?code=${encodeURIComponent(code)}`);
+  redirect("/app");
 }
