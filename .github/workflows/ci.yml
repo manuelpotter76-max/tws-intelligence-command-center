@@ -33,6 +33,32 @@ jobs:
       - name: Dependency audit (high and critical)
         run: npm audit --omit=dev --audit-level=high
 
+  db:
+    name: Database security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Apply migrations (with local Supabase shim)
+        run: npm run db:migrate -- --with-test-shim
+      - run: npm run test:db
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
