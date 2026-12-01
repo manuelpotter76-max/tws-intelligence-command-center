@@ -168,7 +168,7 @@ export function buildObservations(pages: SampledPage[]): ObservationSet {
   obs.push(
     phones.size === 0
       ? { area: "A01", key: "phone_numbers", status: missingStatus, value: null, evidence: [], limitations: missingLims() }
-      : phones.size === 1
+      : phones.size >= 1
         ? { area: "A01", key: "phone_numbers", status: "observed", value: fmt([...phones.keys()][0]!), evidence: [...phones.values()][0]!, limitations: [] }
         : {
             area: "A01",
