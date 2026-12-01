@@ -31,10 +31,24 @@ jobs:
           docker run --rm --network host -v "$PWD:/w" -w /w \
             -e SOURCE_DB_URL -e EXPECT_REF=qsrhjmutyhxjhejvcgqj \
             postgres:17 bash scripts/backup/dump.sh backup-out
+      - name: Encrypt (AES-256, passphrase kept by the owner)
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ ${#BACKUP_PASSPHRASE} -lt 20 ]; then
+            echo "::error::Repository secret BACKUP_PASSPHRASE is missing or shorter than 20 characters. See docs/runbook.md, 'Backup passphrase'."
+            rm -rf backup-out; exit 1
+          fi
+          mkdir -p encrypted
+          tar czf - backup-out | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 -o encrypted/backup.tar.gz.gpg 3<<<"$BACKUP_PASSPHRASE"
+          cp backup-out/row-counts.txt backup-out/taken-at.txt encrypted/
+          (cd encrypted && sha256sum backup.tar.gz.gpg > backup.sha256)
+          rm -rf backup-out
       - uses: actions/upload-artifact@v4
         with:
           name: db-backup-${{ github.run_number }}
-          path: backup-out/
+          path: encrypted/
           retention-days: 35
           if-no-files-found: error
 
@@ -57,7 +71,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: db-backup-${{ github.run_number }}
-          path: backup-out
+          path: encrypted
+      - name: Decrypt with the owner's passphrase
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          (cd encrypted && sha256sum -c backup.sha256)
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d encrypted/backup.tar.gz.gpg 3<<<"$BACKUP_PASSPHRASE" | tar xzf -
+          test -f backup-out/app.dump
       - name: Restore and verify
         run: |
           docker run --rm --network host -v "$PWD:/w" -w /w \
