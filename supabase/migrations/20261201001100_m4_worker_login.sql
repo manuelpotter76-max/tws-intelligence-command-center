@@ -15,6 +15,7 @@ begin
   end if;
 end $$;
 grant app_worker to audit_worker;
+grant select on public.tasks, public.audit_reports to audit_worker;
 alter role audit_worker set statement_timeout = '30s';
 alter role audit_worker set idle_in_transaction_session_timeout = '60s';
 
