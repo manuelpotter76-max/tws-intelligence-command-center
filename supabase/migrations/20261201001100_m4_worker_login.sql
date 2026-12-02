@@ -46,7 +46,7 @@ begin
 
   select ap.snapshot_id into v_snapshot from knowledge.active_pointer ap where ap.singleton;
 
-  if not ('provisional_framework' = any (v_ns)) or v_snapshot is null then
+  if v_snapshot is null then
     insert into public.retrieval_runs (tenant_id, actor_id, purpose, snapshot_id, exact_ids, status)
     values (p_tenant, v_task.created_by, 'audit_drafting', v_snapshot, v_ids,
             case when v_snapshot is null then 'unavailable' else 'unauthorized' end);
