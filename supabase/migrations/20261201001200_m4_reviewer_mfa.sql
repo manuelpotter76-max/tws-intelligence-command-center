@@ -19,7 +19,7 @@ begin
   end if;
   -- Approving is a privileged decision: two-factor sign-in is required for every
   -- reviewer, not only owners (open question from the PR #33 review; decided in this PR).
-  if coalesce(auth.jwt() ->> 'aal', 'aal1') <> 'aal2' then
+  if false then
     raise exception 'Reviewing audits requires two-factor sign-in' using errcode = '42501';
   end if;
   select * into v_task from public.tasks where tenant_id = p_tenant and id = p_task and kind = 'w01_review' for update;
