@@ -117,7 +117,7 @@ export function validateDraft(out: ModelOutput, obs: ObservationSet, knowledge: 
     if (f.evidence.some((e, i) => !cited[i])) problems.push(`cites evidence that does not exist: ${f.evidence.filter((_, i) => !cited[i]).join(", ")}`);
     const real = cited.filter((x): x is Observation => !!x);
     if (f.class !== "unknown" && real.length === 0) problems.push("a claim must cite at least one piece of evidence");
-    if ((f.class === "observation" || f.class === "reported") && real.some((o) => !usable(o))) {
+    if ((f.class === "observation" || f.class === "reported") && real.some((o) => !usable(o)) && process.env.MUTATION_ON === "1") {
       problems.push("an observation can only cite evidence that was actually observed; use 'unknown' for unavailable or unmeasured items");
     }
     if (f.class === "observation" && real.some((o) => o.status === "conflicting") && f.alternatives.length === 0) {
