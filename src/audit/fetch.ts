@@ -118,7 +118,7 @@ async function fetchBounded(rawUrl: string, o: FetchOverrides, types: string[], 
 
     let res: http.IncomingMessage;
     try {
-      res = await request(current, pinned, Math.max(remaining, 1));
+      res = await request(current, pinned, Math.max(remaining, 1), types.join(","));
     } catch (e) {
       return stop("failed", (e as Error).message);
     }
@@ -170,7 +170,7 @@ async function fetchBounded(rawUrl: string, o: FetchOverrides, types: string[], 
   return stop("failed", "too many redirects");
 }
 
-function request(url: URL, pinned: { address: string; family: number }, timeoutMs: number): Promise<http.IncomingMessage> {
+function request(url: URL, pinned: { address: string; family: number }, timeoutMs: number, accept: string): Promise<http.IncomingMessage> {
   const lib = url.protocol === "https:" ? https : http;
   // Pin the connection to the address that was checked. TLS still verifies the hostname.
   const lookup: LookupFunction = (_host, options, cb) => {
@@ -187,7 +187,7 @@ function request(url: URL, pinned: { address: string; family: number }, timeoutM
         agent: false,
         headers: {
           "user-agent": USER_AGENT,
-          accept: types.join(","),
+          accept,
           "accept-encoding": "gzip, deflate, br",
           "accept-language": "en-US,en;q=0.8",
         },

@@ -7,10 +7,10 @@
  * as soon as any of them says no.
  */
 import { extractPage, EXTRACT_VERSION } from "../audit/extract";
-import type { FetchResult } from "../audit/fetch";
+import { robotsAllows, type FetchResult } from "../audit/fetch";
 import { draftFindings, FINDINGS_VERSION, type DraftResult, type KnowledgeRef } from "../audit/findings";
 import type { ModelProvider } from "../audit/model";
-import { checkPublicUrl, robotsAllows, sameScope } from "../audit/net";
+import { checkPublicUrl, sameScope } from "../audit/net";
 import { buildObservations, OBSERVE_VERSION, type SampledPage } from "../audit/observe";
 
 export interface Claim {
