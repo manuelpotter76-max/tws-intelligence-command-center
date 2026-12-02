@@ -56,7 +56,7 @@ begin
   return query
     select distinct on (e.entry_id) e.entry_id, e.namespace, left(e.body, 1200), e.snapshot_id
     from knowledge.entries e
-    where e.snapshot_id = v_snapshot and e.entry_id = any (v_ids) and e.namespace = any (v_ns)
+    where e.snapshot_id = v_snapshot and e.entry_id = any (v_ids)
     order by e.entry_id, e.path, e.start_byte;
 
   select coalesce(array_agg(distinct e.entry_id), '{}') into v_returned
