@@ -54,6 +54,25 @@ export interface FetchOverrides {
 const defaultResolve = (host: string) => dnsLookup(host, { all: true, verbatim: true });
 
 export async function fetchPublicPage(rawUrl: string, o: FetchOverrides = {}): Promise<FetchResult> {
+  return fetchBounded(rawUrl, o, HTML_TYPES, "not an HTML page");
+}
+
+/**
+ * Read a site's robots.txt with the same safety rules as a page. Missing or
+ * unreadable robots.txt means no restrictions were published (RFC 9309).
+ * Same-scope redirects only; capped at 512 KB.
+ */
+export async function fetchRobotsTxt(origin: string, o: FetchOverrides = {}): Promise<FetchResult> {
+  let url: string;
+  try {
+    url = new URL("/robots.txt", origin).toString();
+  } catch {
+    url = "invalid:";
+  }
+  return fetchBounded(url, { ...o, limits: { maxBytes: 512 * 1024, ...o.limits } }, ["text/plain"], "not a plain text file");
+}
+
+async function fetchBounded(rawUrl: string, o: FetchOverrides, types: string[], typeError: string): Promise<FetchResult> {
   const limits = { ...LIMITS, ...o.limits };
   const resolve = o.resolve ?? defaultResolve;
   const allowed = o.isAllowedAddress ?? isPublicAddress;
@@ -133,9 +152,9 @@ export async function fetchPublicPage(rawUrl: string, o: FetchOverrides = {}): P
       res.resume();
       return stop("failed", `HTTP ${h.status}`);
     }
-    if (!HTML_TYPES.includes(type)) {
+    if (!types.includes(type)) {
       res.resume();
-      return stop("failed", `not an HTML page (${type || "no content type"})`);
+      return stop("failed", `${typeError} (${type || "no content type"})`);
     }
     try {
       const { buf, truncated } = await readBounded(res, limits.maxBytes, limits.deadlineMs - (Date.now() - started));
@@ -168,7 +187,7 @@ function request(url: URL, pinned: { address: string; family: number }, timeoutM
         agent: false,
         headers: {
           "user-agent": USER_AGENT,
-          accept: "text/html,application/xhtml+xml;q=0.9",
+          accept: types.join(","),
           "accept-encoding": "gzip, deflate, br",
           "accept-language": "en-US,en;q=0.8",
         },

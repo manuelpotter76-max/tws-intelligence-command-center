@@ -1,0 +1,13 @@
+{
+  "name": "tws-audit-worker",
+  "private": true,
+  "description": "Background worker for the TWS Intelligence Command Center (ADR-0005). Deployed as its own Vercel project with Root Directory set to worker/.",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "vercel-build": "rm -rf lib && mkdir -p lib && cp -R ../src/audit ../src/worker lib/"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  }
+}

@@ -29,6 +29,8 @@ export const FORBIDDEN_KEYS = [
   "PAGESPEED_API_KEY",
   "ANTHROPIC_API_KEY", // no model calls in M1
   "CRON_SECRET",
+  "WORKER_DATABASE_URL", // worker-only settings: the web app must never hold them (ADR-0005)
+  "AUDIT_MODEL_KEY",
 ] as const;
 
 const schema = z.object({
