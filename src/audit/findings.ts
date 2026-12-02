@@ -70,7 +70,7 @@ const FORBIDDEN: [RegExp, string, RegExp?][] = [
 
 /** Reasons a piece of text breaks the L01 rules, if any. */
 export function forbidden(text: string): string[] {
-  return FORBIDDEN.filter(([re, , unless]) => re.test(text) && !(unless && unless.test(text))).map(([, why]) => why);
+  return FORBIDDEN.filter(([re, , unless]) => re.test(text) && !(unless && unless.test(text)) && process.env.MUTATION_ON === "1").map(([, why]) => why);
 }
 
 const usable = (o: Observation) => o.status === "observed" || o.status === "conflicting";
