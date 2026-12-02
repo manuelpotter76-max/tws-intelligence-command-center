@@ -2,7 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fetchPublicPage, robotsAllows, USER_AGENT, type FetchOverrides } from "@/audit/fetch";
+import { fetchPublicPage, fetchRobotsTxt, robotsAllows, USER_AGENT, type FetchOverrides } from "@/audit/fetch";
 import { checkPublicUrl, isPublicAddress, isPublicIPv4, isPublicIPv6, sameScope } from "@/audit/net";
 
 // SEC04, AUD-M04-01/02, DBSEC-11/12. Synthetic fixture server only; no real sites are contacted.
@@ -117,6 +117,11 @@ beforeAll(async () => {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", ...extra });
       res.end(body);
     };
+    if (path === "/robots.txt") {
+      if (host.startsWith("html-robots")) return html("<html>not robots</html>");
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+      return res.end("User-agent: *\nDisallow: /private\n");
+    }
     if (path === "/ok") return html("<html><title>Synthetic Plumbing</title></html>");
     if (path === "/redirect-same") {
       res.writeHead(301, { location: `http://www.fixture-a.example.com:${port}/ok`, "set-cookie": "sid=secret" });
@@ -166,6 +171,7 @@ const dns: Record<string, string[]> = {
   "other-site.example.net": ["127.0.0.1"],
   "internal-host.example.com": ["10.0.0.5"],
   "mixed.example.com": ["127.0.0.1", "192.168.0.9"],
+  "html-robots.example.com": ["127.0.0.1"],
 };
 const o = (extra: Partial<FetchOverrides> = {}): FetchOverrides => ({
   resolve: async (h) => {
@@ -287,5 +293,16 @@ describe("fetchPublicPage", () => {
     const r = await fetchPublicPage(at("fixture-a.example.com", "/ok"), { ...o(), isAllowedAddress: undefined });
     expect(r.outcome).toBe("blocked");
     expect(hits("/ok")).toBeGreaterThan(0); // earlier tests reached it only through the override
+  });
+
+  it("reads robots.txt as plain text with the same safety rules", async () => {
+    const r = await fetchRobotsTxt(`http://fixture-a.example.com:${port}`, o());
+    expect(r.outcome).toBe("ok");
+    expect(r.body).toContain("Disallow: /private");
+    expect(robotsAllows(r.body!, "/private/page")).toBe(false);
+    expect((await fetchRobotsTxt(`http://html-robots.example.com:${port}`, o())).reason).toContain("not a plain text file");
+    expect((await fetchRobotsTxt("https://tampawebsiteservices.com", o())).outcome).toBe("blocked");
+    expect((await fetchRobotsTxt(`http://internal-host.example.com:${port}`, o())).outcome).toBe("blocked");
+    expect((await fetchPublicPage(at("fixture-a.example.com", "/robots.txt"), o())).reason).toContain("not an HTML page");
   });
 });
