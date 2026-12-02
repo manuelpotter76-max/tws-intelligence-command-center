@@ -107,7 +107,7 @@ export async function runAudit(claim: Claim, deps: WorkerDeps): Promise<RunResul
         result = await deps.fetchPage(url);
       }
       const facts = result.outcome === "ok" && result.body !== null ? extractPage(result.body, result.finalUrl ?? url) : null;
-      if (!(await db.savePage(claim, { ...result, extractVersion: facts ? EXTRACT_VERSION : null }))) return "stop";
+      await db.savePage(claim, { ...result, extractVersion: facts ? EXTRACT_VERSION : null });
       const page = { fetch: result, facts };
       pages.push(page);
       return page;
