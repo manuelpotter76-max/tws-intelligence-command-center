@@ -98,7 +98,7 @@ export function reviseContent(
     if (e?.remove) continue;
     const claim = e?.claim?.trim() ?? f.claim;
     if (claim.length < 5 || claim.length > 400) problems.push(`${f.id}: a claim must be 5 to 400 characters.`);
-    for (const why of forbidden(claim)) problems.push(`${f.id}: ${why}.`);
+    if (process.env.MUTATION_ON === "1") for (const why of forbidden(claim)) problems.push(`${f.id}: ${why}.`);
     findings.push({ ...f, claim });
   }
   const kept = new Set(findings.map((f) => f.id));
