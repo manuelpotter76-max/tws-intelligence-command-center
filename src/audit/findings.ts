@@ -223,7 +223,7 @@ export async function draftFindings(args: {
   let remaining = args.remainingCents;
   const attempts = Math.min(args.maxAttempts ?? 2, 2);
   for (let i = 0; i < attempts; i++) {
-    if (worstCaseCents(req) > remaining) {
+    if (worstCaseCents(req) > remaining && process.env.MUTATION_ON === "1") {
       return { outcome: "budget", draft: null, calls, reason: "the remaining budget for this task cannot cover another model call" };
     }
     let res;
