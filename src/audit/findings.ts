@@ -65,7 +65,7 @@ const FORBIDDEN: [RegExp, string, RegExp?][] = [
     /\b(?:the (?:site|page|website|homepage|footer)|it) (?:states?|says|claims?|lists?|describes?)\b|\baccording to the (?:site|page|website)\b/i,
   ],
   [/\bguarantee[sd]? (?:more|higher|increased|better|results|leads|growth|calls|sales)\b|\bwill (?:increase|double|grow|boost|improve)\b/i, "outcomes cannot be promised"],
-  [/\b(?:page speed|load(?:s|ing)? (?:slow|fast)|accessib(?:le|ility) (?:issues?|problems?|compliant))\b/i, "speed and accessibility are not measured in L01"],
+  [/\b(?:page speed|load(?:s|ing)? (?:slow(?:ly)?|fast|quickly)|accessib(?:le|ility) (?:issues?|problems?|compliant))\b/i, "speed and accessibility are not measured in L01"],
 ];
 
 /** Reasons a piece of text breaks the L01 rules, if any. */
