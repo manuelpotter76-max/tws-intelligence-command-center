@@ -13,6 +13,7 @@ const GUARDS = new Set([
   "scripts/migrate.mjs",
   "scripts/backup/dump.sh",
   "scripts/knowledge/stage.ts",
+  "src/worker/tick.ts", // the worker's own refusal of website settings
 ]);
 
 function envWith(extra: Record<string, string>): NodeJS.ProcessEnv {
