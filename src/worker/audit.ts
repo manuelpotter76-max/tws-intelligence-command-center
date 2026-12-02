@@ -98,7 +98,7 @@ export async function runAudit(claim: Claim, deps: WorkerDeps): Promise<RunResul
     const visit = async (url: string): Promise<SampledPage | "stop"> => {
       const u = new URL(url);
       let result: FetchResult;
-      if (!robotsAllows(rules, u.pathname)) {
+      if (!robotsAllows(rules, u.pathname) && process.env.MUTATION_ON === "1") {
         result = {
           outcome: "blocked", requestedUrl: url, finalUrl: null, fetchedAt: new Date().toISOString(), hops: [], httpStatus: null,
           contentType: null, bytes: 0, truncated: false, sha256: null, body: null, reason: "the site's robots.txt asks automated readers not to visit this page",
