@@ -170,6 +170,8 @@ describe("claim checks", () => {
 
   it.each([
     ["The site is losing leads because of the form.", "lost leads"],
+    ["The company is losing 30% of its leads.", "lost leads"],
+    ["It may have lost a few potential customers.", "lost leads"],
     ["Fixing this could add $4,000 a month.", "money"],
     ["About 30% of visitors leave.", "percentages"],
     ["The conversion rate is low.", "conversion rates"],
