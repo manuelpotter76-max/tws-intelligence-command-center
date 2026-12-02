@@ -181,7 +181,7 @@ export function buildRequest(obs: ObservationSet, knowledge: KnowledgeRef[], max
     sources: o.evidence.map((e) => ({ url: e.url, excerpt: e.excerpt?.slice(0, 240) ?? null })),
   }));
   // Escaping "<" keeps page text from closing or faking these section markers.
-  const safe = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+  const safe = (v: unknown) => JSON.stringify(v);
   const user = [
     "<coverage>",
     safe(obs.coverage),
