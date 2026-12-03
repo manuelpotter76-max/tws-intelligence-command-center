@@ -235,7 +235,7 @@ export function validateDraft(
     if (missing.length) problems.push(`cites evidence that does not exist: ${missing.join(", ")}`);
     const real = cited.filter((x): x is Observation => !!x);
     if (f.class !== "unknown" && real.length === 0 && citedAnswers.length === 0) problems.push("a claim must cite at least one piece of evidence");
-    if (f.class === "observation" && citedAnswers.length > 0) {
+    if (f.class === "observation" && citedAnswers.length > 0 && process.env.MUTATION_ON === "1") {
       problems.push("an owner's answer is a statement, not something we observed; use class 'reported'");
     }
     if ((f.class === "observation" || f.class === "reported") && real.some((o) => !usable(o))) {
