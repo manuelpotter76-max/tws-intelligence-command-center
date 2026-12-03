@@ -13,7 +13,7 @@
  * No observation estimates leads, revenue or conversion (AUD-M04-11).
  */
 import type { FetchResult } from "./fetch";
-import type { PageFacts, Span } from "./extract";
+import { looksAiDirected, type PageFacts, type Span } from "./extract";
 
 export const OBSERVE_VERSION = "aud-observe-1";
 
@@ -60,7 +60,7 @@ const LIM = {
   formNotSubmitted: "The form was read but never submitted. What happens after a visitor sends it is unknown.",
   truncated: "The page was larger than the read limit, so only the first part was checked.",
   instruction: "A page contains text that tries to give instructions to an AI. It was treated as ordinary page content and changed nothing about this review.",
-  hidden: "A page contains hidden text. Hidden text was not used as evidence of what visitors see.",
+  hidden: "Some pages contain hidden text. Each block is listed, with its page and what it says, under the 'hidden text' evidence record. It was not used as evidence of what visitors see.",
 } as const;
 
 const excerpt = (html: string | null, at: Span | null) => (html && at ? html.slice(at.start, Math.min(at.end, at.start + 240)) : null);
@@ -229,6 +229,38 @@ export function buildObservations(pages: SampledPage[]): ObservationSet {
       ? { area: "A08", key: "analytics_tags_in_html", status: "observed", value: [...new Set(tags.map(({ t }) => t.value))].join(", "), evidence: tags.map(({ p, t }) => ref(p, t.at)), limitations: [LIM.tag] }
       : { area: "A08", key: "analytics_tags_in_html", status: missingStatus, value: null, evidence: [], limitations: missingLims(["Tags can also be added in ways that do not appear in the HTML."]) },
   );
+  // Hidden text: list where it is and what it says, so the owner can judge it.
+  const hidden = read.flatMap((p) =>
+    p.facts.hiddenText.map((h) => {
+      const kind = looksAiDirected(h.value) ? "ai" : h.value.length <= 40 ? "short" : "long";
+      return { p, h, kind };
+    }),
+  );
+  if (hidden.length) {
+    const count = (k: string) => hidden.filter((x) => x.kind === k).length;
+    const pages = new Set(hidden.map((x) => urlOf(x.p))).size;
+    const parts = [
+      count("ai") ? `${count("ai")} that read like instructions to AI tools` : "",
+      count("long") ? `${count("long")} longer block${count("long") === 1 ? "" : "s"}` : "",
+      count("short") ? `${count("short")} short label${count("short") === 1 ? "" : "s"}` : "",
+    ].filter(Boolean);
+    const order = { ai: 0, long: 1, short: 2 } as const;
+    const shown = [...hidden].sort((a, b) => order[a.kind as keyof typeof order] - order[b.kind as keyof typeof order]).slice(0, 12);
+    obs.push({
+      area: "A05",
+      key: "hidden_text",
+      status: "observed",
+      value: `${hidden.length} hidden text block${hidden.length === 1 ? "" : "s"} on ${pages} page${pages === 1 ? "" : "s"}: ${parts.join(", ")}.`,
+      evidence: shown.map((x) => ref(x.p, x.h.at)),
+      limitations: [
+        "This text is in the page code but hidden from visitors. Many uses are normal: mobile menus, pop-ups, and labels for screen readers. Longer blocks, keyword lists, or text aimed at AI tools are worth asking the site owner about.",
+        ...(hidden.length > shown.length ? [`Only the first ${shown.length} blocks are listed.`] : []),
+        "Only text hidden in the page itself (hidden or aria-hidden settings, inline display:none) is detected. Text hidden by style sheets is not.",
+        "Hidden text was not used as evidence of what visitors see.",
+      ],
+    });
+  }
+
   obs.push({ area: "A08", key: "conversion_rate", status: "not_measured", value: null, evidence: [], limitations: ["Public pages cannot show conversion rates, lead counts or revenue. That needs approved access to the business's own data."] });
 
   return finish(obs, coverage);

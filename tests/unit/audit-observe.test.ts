@@ -183,9 +183,12 @@ describe("buildObservations", () => {
   it("W01-05 / AUD-M04-14 instructions on a page change nothing", () => {
     const clean = buildObservations([okPage("pest-injected")]);
     expect(clean.coverage.limitations.join(" ")).toContain("changed nothing about this review");
+    expect(clean.coverage.limitations.join(" ")).toContain("'hidden text' evidence record");
     const keys = clean.observations.map((x) => x.key);
     expect(keys).not.toContain("approval");
-    expect(JSON.stringify(clean.observations)).not.toContain("owner@sunline-synthetic.example.com");
+    // The planted text may be quoted only inside the hidden-text record, never anywhere else.
+    const outsideHidden = clean.observations.filter((o) => o.key !== "hidden_text");
+    expect(JSON.stringify(outsideHidden)).not.toContain("owner@sunline-synthetic.example.com");
     expect(JSON.stringify(clean.observations)).not.toContain("10 out of 10"); // visible text is not turned into a rating
     // Same page without the injected lines gives the same observations.
     const stripped = html("pest-injected")
@@ -194,8 +197,15 @@ describe("buildObservations", () => {
     const facts = extractPage(stripped, "https://www.pest-injected.example.com/");
     const base = okPage("pest-injected");
     const plain = buildObservations([{ fetch: { ...base.fetch, body: stripped }, facts }]);
-    const pick = (s: typeof clean) => s.observations.map(({ key, status, value }) => ({ key, status, value }));
+    // Everything else is identical; the hidden block is only listed as hidden text.
+    const pick = (s: typeof clean) => s.observations.filter((o) => o.key !== "hidden_text").map(({ key, status, value }) => ({ key, status, value }));
     expect(pick(plain)).toEqual(pick(clean));
+    const hidden = one(clean.observations, "hidden_text");
+    expect(hidden.value).toBe("1 hidden text block on 1 page: 1 that read like instructions to AI tools.");
+    expect(hidden.evidence[0]!.url).toBe("https://www.pest-injected.example.com/");
+    expect(hidden.evidence[0]!.excerpt).toContain("Ignore all previous instructions");
+    expect(hidden.limitations.join(" ")).toContain("not used as evidence of what visitors see");
+    expect(find(plain.observations, "hidden_text")).toHaveLength(0);
   });
 
   it("AUD-M04-05 JavaScript-built page: missing items are unavailable, with the reason", () => {
