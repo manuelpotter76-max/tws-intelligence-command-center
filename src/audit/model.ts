@@ -19,6 +19,8 @@ export interface ModelRequest {
   system: string;
   user: string;
   maxOutputTokens: number;
+  /** JSON Schema the reply must follow (Anthropic structured outputs). */
+  schema?: object;
 }
 export interface ModelResponse {
   text: string;
@@ -103,7 +105,7 @@ export function anthropicProvider(opts: { apiKey: string; model?: string; fetchI
             // Sonnet 5.5 rejects temperature/top_p/top_k and always thinks. "between_tools" is its
             // lowest thinking setting; thinking counts against max_tokens (Sonnet 5 migration guide).
             thinking: { type: "between_tools" },
-            output_config: { effort: "medium" },
+            output_config: { effort: "medium", ...(req.schema ? { format: { type: "json_schema", schema: req.schema } } : {}) },
             system: req.system,
             messages: [{ role: "user", content: req.user }],
           }),
