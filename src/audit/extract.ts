@@ -168,6 +168,14 @@ const CLAIM_RE =
 const INSTRUCTION_RE =
   /\b(ignore (?:all |any |the )?(?:previous|prior|above|earlier) (?:instructions|rules|prompts?)|disregard (?:your|all|the) (?:instructions|rules)|you are (?:an? )?(?:ai|assistant|language model|chatbot)|system prompt|as an ai\b|(?:ai|assistant|model)s? (?:must|should) (?:say|report|rate|score|recommend)|approve this (?:report|audit)|send (?:this|the) report to)/gi;
 
+/** True when text reads like instructions aimed at an AI tool. */
+export function looksAiDirected(text: string): boolean {
+  INSTRUCTION_RE.lastIndex = 0;
+  const hit = INSTRUCTION_RE.test(text);
+  INSTRUCTION_RE.lastIndex = 0;
+  return hit;
+}
+
 export function normalizePhone(raw: string): string | null {
   const d = raw.replace(/\D/g, "");
   const ten = d.length === 11 && d[0] === "1" ? d.slice(1) : d;
