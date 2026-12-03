@@ -186,7 +186,9 @@ describe("buildObservations", () => {
     expect(clean.coverage.limitations.join(" ")).toContain("'hidden text' evidence record");
     const keys = clean.observations.map((x) => x.key);
     expect(keys).not.toContain("approval");
-    expect(JSON.stringify(clean.observations)).not.toContain("owner@sunline-synthetic.example.com");
+    // The planted text may be quoted only inside the hidden-text record, never anywhere else.
+    const outsideHidden = clean.observations.filter((o) => o.key !== "hidden_text");
+    expect(JSON.stringify(outsideHidden)).not.toContain("owner@sunline-synthetic.example.com");
     expect(JSON.stringify(clean.observations)).not.toContain("10 out of 10"); // visible text is not turned into a rating
     // Same page without the injected lines gives the same observations.
     const stripped = html("pest-injected")
