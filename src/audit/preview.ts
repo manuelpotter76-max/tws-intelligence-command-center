@@ -62,6 +62,7 @@ function cannedReply(obs: ObservationSet): ModelOutput {
     opportunities: [
       {
         id: "O-01",
+        type: "contact_and_booking",
         findings: ["F-01"],
         action: conflicting ? "Ask the owner which phone number customers should use." : "Keep the tap-to-call link visible on every page.",
         customer_consequence_hypothesis: "Callers may reach the business more easily.",
@@ -73,6 +74,7 @@ function cannedReply(obs: ObservationSet): ModelOutput {
       },
       {
         id: "O-02",
+        type: "technical",
         findings: ["F-02"],
         action: "Run an approved mobile speed check before suggesting changes.",
         customer_consequence_hypothesis: "Unknown until measured.",

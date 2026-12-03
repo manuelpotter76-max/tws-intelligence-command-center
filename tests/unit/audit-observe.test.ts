@@ -228,6 +228,20 @@ describe("buildObservations", () => {
     expect(one(o, "viewport_tag").status).toBe("not_detected_in_sample");
   });
 
+  it("the same business name with a suffix (like a license number) is one name, not a conflict", () => {
+    const body = html("plumbing-home").replace(
+      "<title>",
+      '<meta property="og:site_name" content="Bayshore Synthetic Plumbing | Florida contractor license CFC0000000">\n<title>',
+    );
+    const url = "https://www.bayshore.example.com/";
+    const page = okPage("plumbing-home", url);
+    const set = buildObservations([{ fetch: { ...page.fetch, body }, facts: extractPage(body, url) }]);
+    const name = one(set.observations, "business_name");
+    expect(name.status).toBe("observed");
+    expect(name.value).toBe("Bayshore Synthetic Plumbing");
+    expect(name.evidence).toHaveLength(2);
+  });
+
   it("truncated pages say so", () => {
     const set = buildObservations([okPage("plumbing-home", undefined, { truncated: true })]);
     expect(set.coverage.limitations.join(" ")).toContain("only the first part was checked");
