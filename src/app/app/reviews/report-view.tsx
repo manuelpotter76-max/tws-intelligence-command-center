@@ -81,6 +81,21 @@ export function ReportView({ content, outcome }: { content: ReportContent; outco
         </div>
       )}
 
+      {(content.answers ?? []).length > 0 && (
+        <div className="panel">
+          <h2 style={{ marginTop: 0 }}>Owner answers used in this version</h2>
+          <p className="muted" style={{ fontSize: 13 }}>What the business owner said, entered by staff. Not verified.</p>
+          <ul style={{ margin: 0 }}>
+            {content.answers!.map((a) => (
+              <li key={a.id}>
+                <strong>{a.id}</strong> {a.question}
+                <div>The owner says: {a.answer}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <h2>Recommendations</h2>
       {!draft || draft.opportunities.length === 0 ? (
         <p className="muted">No recommendations passed the checks for this review.</p>
@@ -150,6 +165,24 @@ export function ReportView({ content, outcome }: { content: ReportContent; outco
               </thead>
               <tbody>
                 {f.evidence.map((id) => {
+                  const ans = (content.answers ?? []).find((a) => a.id === id);
+                  if (ans) {
+                    return (
+                      <tr key={id}>
+                        <td>
+                          <strong>{id}</strong>
+                          <div className="muted" style={{ fontSize: 12 }}>Owner answer</div>
+                        </td>
+                        <td>
+                          <span className="tag">The owner says</span>
+                        </td>
+                        <td style={{ fontSize: 13 }}>{ans.answer}</td>
+                        <td className="muted" style={{ fontSize: 12 }}>
+                          Not verified. Asked: {ans.question}
+                        </td>
+                      </tr>
+                    );
+                  }
                   const o = byId.get(id);
                   return o ? (
                     <Evidence key={id} o={o} />

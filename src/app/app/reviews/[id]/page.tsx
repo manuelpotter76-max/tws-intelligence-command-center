@@ -1,9 +1,11 @@
 import { DECISION_LABEL, isReportContent, OUTCOME_LABEL, TASK_LABEL } from "@/audit/report";
 import { requireStaff, tenantsFor } from "@/lib/auth";
-import { cancelReview, decideReview, reviseReview } from "../actions";
+import { cancelReview, decideReview, requestUpdate, reviseReview, saveAnswers } from "../actions";
 import { ReportView } from "../report-view";
 
 type Report = { version: number; author_kind: string; author_id: string | null; outcome: string; content: unknown; change_note: string | null; created_at: string };
+type Answer = { report_version: number; question: string; answer: string; answered_by: string; created_at: string };
+type Update = { id: string; status: string; block_reason: string | null; spent_cents: number; created_at: string };
 type Decision = { report_version: number; reviewer_id: string; decision: string; notes: string | null; created_at: string };
 const fmt = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" });
 
@@ -20,12 +22,17 @@ export default async function ReviewDetail({
   const { current } = await tenantsFor(supabase, sp.t);
   if (!current || !/^[0-9a-f-]{36}$/.test(id)) return <p className="muted">Not found.</p>;
 
-  const [{ data: task }, { data: reportRows }, { data: decisionRows }, { data: me }] = await Promise.all([
+  const [{ data: task }, { data: reportRows }, { data: decisionRows }, { data: me }, { data: answerRows }, { data: updateRows }] = await Promise.all([
     supabase.from("tasks").select("id, status, payload, created_by, reserved_cents, spent_cents, block_reason, cancel_requested, created_at").eq("tenant_id", current.id).eq("id", id).eq("kind", "w01_review").maybeSingle(),
     supabase.from("audit_reports").select("version, author_kind, author_id, outcome, content, change_note, created_at").eq("tenant_id", current.id).eq("task_id", id).order("version", { ascending: false }),
     supabase.from("audit_reviews").select("report_version, reviewer_id, decision, notes, created_at").eq("tenant_id", current.id).eq("task_id", id).order("created_at", { ascending: false }),
     supabase.rpc("tenant_members", { p_tenant: current.id }),
+    supabase.from("audit_answers").select("report_version, question, answer, answered_by, created_at").eq("tenant_id", current.id).eq("task_id", id).order("id"),
+    supabase.from("tasks").select("id, status, block_reason, spent_cents, created_at").eq("tenant_id", current.id).eq("kind", "w01_followup").eq("payload->>parent_task", id).order("created_at", { ascending: false }).limit(5),
   ]);
+  const answers = (answerRows ?? []) as Answer[];
+  const updates = (updateRows ?? []) as Update[];
+  const updating = updates.find((u) => u.status === "queued" || u.status === "running");
   if (!task) return <p className="muted">Not found, or you can&apos;t see this workspace&apos;s reviews.</p>;
 
   const reports = (reportRows ?? []) as Report[];
@@ -36,7 +43,10 @@ export default async function ReviewDetail({
   const latest = reports[0];
   const shown = reports.find((r) => r.version === Number(sp.v)) ?? latest;
   const latestDecision = latest ? decisions.find((d) => d.report_version === latest.version) : undefined;
-  const involved = task.created_by === user.id || reports.some((r) => r.author_id === user.id);
+  const involved =
+    task.created_by === user.id ||
+    reports.some((r) => r.author_id === user.id) ||
+    answers.some((a) => a.answered_by === user.id);
   const canReview = task.status === "review" && !!latest && (roles.includes("reviewer") || roles.includes("owner")) && !involved;
   const canRevise = (task.status === "review" || task.status === "completed") && !!latest && (roles.includes("owner") || roles.includes("analyst"));
   const canCancel = (task.status === "queued" || task.status === "running") && !task.cancel_requested && (roles.includes("owner") || task.created_by === user.id);
@@ -151,7 +161,7 @@ export default async function ReviewDetail({
             </>
           )}
           {task.status === "review" && !canReview && involved && (
-            <p className="muted">You started or edited this review, so someone else has to make the decision.</p>
+            <p className="muted">You started, edited, or answered questions for this review, so someone else has to make the decision.</p>
           )}
 
           {canRevise && editable?.draft && editable.draft.findings.length > 0 && (
@@ -187,6 +197,74 @@ export default async function ReviewDetail({
             </details>
           )}
 
+          {canRevise && editable && (
+            <>
+              <h2>Answers from the business (L02)</h2>
+              <p className="muted" style={{ fontSize: 13 }}>
+                Type what the owner told you. Answers are saved permanently as &quot;the owner says&quot;: their statements, not verified
+                facts. Nothing is sent to the business. Whoever enters answers can&apos;t be the one who approves the updated review.
+              </p>
+              {answers.length > 0 && (
+                <ul>
+                  {answers.map((a, i) => (
+                    <li key={i}>
+                      <strong>{a.question}</strong>
+                      <div>{a.answer}</div>
+                      <div className="muted" style={{ fontSize: 12 }}>
+                        {who(a.answered_by)}, {fmt.format(new Date(a.created_at))}, version {a.report_version}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form action={saveAnswers} className="panel">
+                <input type="hidden" name="tenant" value={current.id} />
+                <input type="hidden" name="task" value={task.id} />
+                <input type="hidden" name="version" value={latest.version} />
+                {[...(editable.draft?.unknowns ?? []), "Other information from the owner"].map((q, i) => (
+                  <div key={i} style={{ marginBottom: 12 }}>
+                    <input type="hidden" name="question" value={q} />
+                    <label htmlFor={`answer-${i}`}>{q}</label>
+                    <textarea id={`answer-${i}`} name={`answer-${i}`} rows={2} maxLength={2000} style={{ width: "100%" }} />
+                  </div>
+                ))}
+                <button className="secondary" type="submit">
+                  Save answers
+                </button>
+                <span className="muted" style={{ fontSize: 13 }}> Leave a box empty to skip that question.</span>
+              </form>
+
+              {answers.length > 0 && (
+                <form action={requestUpdate} className="panel" style={{ marginTop: 12 }}>
+                  <input type="hidden" name="tenant" value={current.id} />
+                  <input type="hidden" name="task" value={task.id} />
+                  <p style={{ marginTop: 0 }}>
+                    <strong>Update recommendations with these answers.</strong> The AI rereads the saved evidence plus the {answers.length}{" "}
+                    answer{answers.length === 1 ? "" : "s"} and drafts version {latest.version + 1}. The website is not read again.
+                  </p>
+                  {updating ? (
+                    <p className="notice" role="status" style={{ margin: 0 }}>
+                      An update is {updating.status === "queued" ? "waiting to start" : "running"}. <a href={`/app/reviews/${id}?t=${current.id}`}>Refresh</a>
+                    </p>
+                  ) : (
+                    <div className="row">
+                      <div style={{ maxWidth: 200 }}>
+                        <label htmlFor="dollars">AI budget (USD)</label>
+                        <input id="dollars" name="dollars" type="number" min={0.05} max={25} step={0.05} defaultValue={0.5} required />
+                      </div>
+                      <button type="submit">Update recommendations</button>
+                    </div>
+                  )}
+                  {updates[0] && updates[0].status === "failed" && (
+                    <p className="error" style={{ marginBottom: 0 }}>
+                      The last update didn&apos;t work: {updates[0].block_reason}. The review was left as it was.
+                    </p>
+                  )}
+                </form>
+              )}
+            </>
+          )}
+
           <h2>History</h2>
           <ul>
             {reports
@@ -196,7 +274,8 @@ export default async function ReviewDetail({
                 const d = decisions.find((x) => x.report_version === r.version);
                 return (
                   <li key={r.version}>
-                    Version {r.version}: {r.author_kind === "worker" ? "drafted by the worker" : `corrected by ${who(r.author_id)}`} on{" "}
+                    Version {r.version}:{" "}
+                    {r.author_kind === "worker" ? (r.version === 1 ? "drafted by the worker" : "updated by the worker with the owner's answers") : `corrected by ${who(r.author_id)}`} on{" "}
                     {fmt.format(new Date(r.created_at))}
                     {r.change_note && <> ({r.change_note})</>}
                     {d && (

@@ -15,6 +15,7 @@ import pg from "pg";
 import { fetchPublicPage, fetchRobotsTxt } from "../audit/fetch";
 import { anthropicProvider, type ModelProvider } from "../audit/model";
 import { runAudit, type RunResult } from "./audit";
+import { runFollowup } from "./followup";
 import { claimTask, pgWorkerDb } from "./db";
 
 export const LEASE_SECONDS = 600; // longer than the function's 300-second limit
@@ -97,7 +98,8 @@ export async function tick(
       return { http: 200, body: { claimed: false } };
     }
     const provider = seams.provider ?? anthropicProvider({ apiKey: parsed.env.modelKey, timeoutMs: 120_000 });
-    const result = await runAudit(claim, {
+    const run = claim.kind === "w01_followup" ? runFollowup : runAudit;
+    const result = await run(claim, {
       db: pgWorkerDb(client),
       fetchPage: (u) => fetchPublicPage(u),
       fetchRobots: (o) => fetchRobotsTxt(o),

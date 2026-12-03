@@ -39,7 +39,19 @@ export interface WorkerDb {
   /** Remaining cents after recording, or -1 when the reservation is exhausted (task blocked). */
   recordUsage(c: Claim, cents: number, note: string): Promise<number>;
   saveDraft(c: Claim, outcome: "full" | "partial" | "blocked", content: object, snapshotId: string | null): Promise<boolean>;
-  complete(c: Claim, status: "review" | "failed" | "canceled", reason?: string): Promise<void>;
+  complete(c: Claim, status: "review" | "completed" | "failed" | "canceled", reason?: string): Promise<void>;
+  /** L02 update: the stored report and the owner's answers. null when the requester lost access. */
+  followupInput(c: Claim): Promise<FollowupInput | null>;
+  /** L02 update: save the next version. false when the requester lost access. */
+  saveFollowup(c: Claim, outcome: "full" | "partial" | "blocked", content: object, snapshotId: string | null): Promise<boolean>;
+}
+
+export interface FollowupInput {
+  parentTask: string;
+  baseVersion: number;
+  baseOutcome: "full" | "partial" | "blocked";
+  content: unknown;
+  answers: { id: string; question: string; answer: string }[];
 }
 
 export interface WorkerDeps {

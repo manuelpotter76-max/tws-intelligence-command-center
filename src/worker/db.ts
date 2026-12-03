@@ -66,6 +66,22 @@ export function pgWorkerDb(db: Queryable): WorkerDb {
       const r = await db.query("select worker.save_audit_draft($1, $2, $3, $4, $5, $6) v", [...base(c), outcome, content, snapshotId]).catch(stopOn);
       return r.rows[0]?.v !== null;
     },
+    async followupInput(c) {
+      const r = await db.query("select worker.audit_followup_input($1, $2, $3) v", base(c)).catch(stopOn);
+      const v = r.rows[0]?.v;
+      if (!v) return null;
+      return {
+        parentTask: v.parent_task,
+        baseVersion: Number(v.base_version),
+        baseOutcome: v.base_outcome,
+        content: v.content,
+        answers: (v.answers ?? []).map((a: { id: string; question: string; answer: string }) => ({ id: a.id, question: a.question, answer: a.answer })),
+      };
+    },
+    async saveFollowup(c, outcome, content, snapshotId) {
+      const r = await db.query("select worker.save_audit_followup($1, $2, $3, $4, $5, $6) v", [...base(c), outcome, content, snapshotId]).catch(stopOn);
+      return r.rows[0]?.v !== null;
+    },
     async complete(c, status, reason) {
       await db.query("select worker.complete_task($1, $2, $3, $4, $5)", [...base(c), status, reason ?? null]).catch(stopOn);
     },
