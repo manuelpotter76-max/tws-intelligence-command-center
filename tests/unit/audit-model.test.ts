@@ -30,7 +30,7 @@ function finding(over: Partial<ModelOutput["findings"][number]> = {}) {
   return { id: "F-01", claim: "The homepage shows one phone number as a click-to-call link.", class: "observation" as const, evidence: ["E-01"], confidence: "high" as const, rationale: "Seen in the page source.", alternatives: [], knowledge_refs: [], ...over };
 }
 function opp(over: Partial<ModelOutput["opportunities"][number]> = {}) {
-  return { id: "O-01", findings: ["F-01"], action: "Test a sticky call button on phones.", customer_consequence_hypothesis: "Calling may be easier on phones.", validation: "Compare calls per visit for four weeks.", impact: 3, feasibility: 5, confidence: 3, rationale: "Low effort.", ...over };
+  return { id: "O-01", type: "contact_and_booking" as const, findings: ["F-01"], action: "Test a sticky call button on phones.", customer_consequence_hypothesis: "Calling may be easier on phones.", validation: "Compare calls per visit for four weeks.", impact: 3, feasibility: 5, confidence: 3, rationale: "Low effort.", ...over };
 }
 
 describe("cost", () => {
@@ -202,6 +202,23 @@ describe("claim checks", () => {
     expect(forbidden(claim).join(" ")).toContain(why);
     const d = validateDraft({ findings: [finding({ evidence: [phone], claim })], opportunities: [], unknowns: [] }, o, KNOW);
     expect(d.findings).toEqual([]);
+  });
+
+  it("questions for the business may name things that were not measured; findings may not", () => {
+    const q = "Whether the forms convert well, how the site ranks locally, and whether tracking is working are unknown.";
+    expect(forbidden(q, { question: true })).toEqual([]);
+    expect(forbidden(q)).not.toEqual([]);
+    expect(forbidden("Revenue is down 20%.", { question: true })).not.toEqual([]); // money, rates and promises stay banned everywhere
+    expect(forbidden("This will increase calls.", { question: true })).not.toEqual([]);
+  });
+
+  it("the prompt makes recommendations the main job and keeps questions separate", () => {
+    const req = buildRequest(o, KNOW);
+    expect(req.system).toContain("Your main job is recommendations");
+    expect(req.system).toContain("Questions for the owner");
+    expect(req.system).toContain("Do not pad");
+    const rec = (req.schema as { properties: { opportunities: { items: { properties: { type: { enum: string[] } } } } } }).properties.opportunities.items.properties.type;
+    expect(rec.enum).toContain("contact_and_booking");
   });
 
   it.each([

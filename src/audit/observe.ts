@@ -145,10 +145,17 @@ export function buildObservations(pages: SampledPage[]): ObservationSet {
   );
 
   // A01 identity: name candidates and phone numbers across the sample.
-  const names = new Map<string, EvidenceRef[]>();
+  // The same business can be written "WindowWall" and "WindowWall | Florida contractor license 123":
+  // names are compared by their first part, lowercased, without punctuation.
+  const names = new Map<string, { display: string; refs: EvidenceRef[] }>();
+  const nameKey = (v: string) =>
+    v.split(/\s[|\u2013\u2014-]\s/)[0]!.toLowerCase().replace(/[^a-z0-9& ]+/g, " ").replace(/\s+/g, " ").trim();
   const addName = (v: string, e: EvidenceRef) => {
-    const k = v.trim();
-    if (k) names.set(k, [...(names.get(k) ?? []), e]);
+    const display = v.trim();
+    const k = nameKey(display);
+    if (!k) return;
+    const cur = names.get(k);
+    names.set(k, { display: cur?.display ?? display, refs: [...(cur?.refs ?? []), e] });
   };
   for (const p of read) {
     for (const s of p.facts.structuredData) for (const nm of s.names) addName(nm, ref(p, s.at));
@@ -158,8 +165,8 @@ export function buildObservations(pages: SampledPage[]): ObservationSet {
     names.size === 0
       ? { area: "A01", key: "business_name", status: missingStatus, value: null, evidence: [], limitations: missingLims(["No business name was stated in structured data or site name tags. The page title alone is not treated as the business name."]) }
       : names.size === 1
-        ? { area: "A01", key: "business_name", status: "observed", value: [...names.keys()][0]!, evidence: [...names.values()][0]!, limitations: [LIM.claim] }
-        : { area: "A01", key: "business_name", status: "conflicting", value: [...names.keys()].join(" | "), evidence: [...names.values()].flat(), limitations: ["The pages state more than one business name. Both are kept; neither is assumed correct.", LIM.claim] },
+        ? { area: "A01", key: "business_name", status: "observed", value: [...names.values()][0]!.display, evidence: [...names.values()][0]!.refs, limitations: [LIM.claim] }
+        : { area: "A01", key: "business_name", status: "conflicting", value: [...names.values()].map((n) => n.display).join(" | "), evidence: [...names.values()].flatMap((n) => n.refs), limitations: ["The pages state more than one business name. Both are kept; neither is assumed correct.", LIM.claim] },
   );
 
   const phones = new Map<string, EvidenceRef[]>();

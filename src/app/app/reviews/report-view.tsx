@@ -1,6 +1,15 @@
 import { AREA_LABEL, OUTCOME_LABEL, STATUS_LABEL, type ReportContent } from "@/audit/report";
 import type { Observation } from "@/audit/observe";
 
+const TYPE_LABEL: Record<string, string> = {
+  contact_and_booking: "Contact and booking",
+  trust_and_proof: "Trust and proof",
+  content_and_offer: "Content and offer",
+  search_basics: "Search basics",
+  tracking_setup: "Tracking setup",
+  technical: "Technical",
+};
+
 // Everything from the reviewed website is shown as plain text. React escapes it;
 // nothing from a page is ever rendered as HTML or followed as a link automatically.
 
@@ -72,6 +81,41 @@ export function ReportView({ content, outcome }: { content: ReportContent; outco
         </div>
       )}
 
+      <h2>Recommendations</h2>
+      {!draft || draft.opportunities.length === 0 ? (
+        <p className="muted">No recommendations passed the checks for this review.</p>
+      ) : (
+        <>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Changes the business could make, highest priority first. Benefits are likely effects, not promises: nothing here measured leads or
+            sales.
+          </p>
+          {[...draft.opportunities]
+            .sort((a, b) => (b.dt010_score ?? -1) - (a.dt010_score ?? -1))
+            .map((o) => (
+              <div key={o.id} className="panel" style={{ marginBottom: 12 }}>
+                <p style={{ margin: 0 }}>
+                  <strong>{o.id}</strong> {o.type && <span className="tag">{TYPE_LABEL[o.type] ?? o.type}</span>}
+                  <span className="tag">
+                    {o.dt010_score === null ? "Priority: unscored" : `Priority ${o.dt010_score} (${o.impact} × ${o.feasibility} × ${o.confidence})`}
+                  </span>
+                </p>
+                <p style={{ margin: "8px 0", fontSize: 16 }}>{o.action}</p>
+                <p style={{ margin: "0 0 4px", fontSize: 13 }}>
+                  <strong>May help with:</strong> {o.customer_consequence_hypothesis}
+                </p>
+                <p style={{ margin: "0 0 4px", fontSize: 13 }}>
+                  <strong>How to check it worked:</strong> {o.validation}
+                </p>
+                <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+                  Based on {o.findings.join(", ")}
+                  {o.rationale ? `. ${o.rationale}` : ""}
+                </p>
+              </div>
+            ))}
+        </>
+      )}
+
       <h2>Findings</h2>
       {!draft ? (
         <p className="muted">No AI draft: {content.draft_note ?? content.draft_status}. The evidence below was still collected.</p>
@@ -123,49 +167,9 @@ export function ReportView({ content, outcome }: { content: ReportContent; outco
         ))
       )}
 
-      {draft && draft.opportunities.length > 0 && (
-        <>
-          <h2>Possible next steps</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Step</th>
-                <th>Based on</th>
-                <th>How to check it worked</th>
-                <th>Priority (I × F × C)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {draft.opportunities.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <strong>{o.id}</strong> {o.action}
-                    <div className="muted" style={{ fontSize: 12 }}>Hypothesis: {o.customer_consequence_hypothesis}</div>
-                  </td>
-                  <td>{o.findings.join(", ")}</td>
-                  <td style={{ fontSize: 13 }}>{o.validation}</td>
-                  <td>
-                    {o.dt010_score === null ? (
-                      <span className="muted">Unscored (a rating is missing)</span>
-                    ) : (
-                      <>
-                        {o.dt010_score}
-                        <div className="muted" style={{ fontSize: 12 }}>
-                          {o.impact} × {o.feasibility} × {o.confidence}
-                        </div>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-
       {draft && draft.unknowns.length > 0 && (
         <>
-          <h2>Unknowns to check with the business</h2>
+          <h2>Questions for the business</h2>
           <ul>
             {draft.unknowns.map((u, i) => (
               <li key={i}>{u}</li>
