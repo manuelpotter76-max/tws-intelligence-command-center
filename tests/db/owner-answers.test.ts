@@ -146,6 +146,16 @@ describe("updating recommendations", () => {
 });
 
 describe("independent review after answers", () => {
+  it("someone who only entered answers (did not start, edit or ask for an update) still cannot approve", () =>
+    scenario(async (c) => {
+      const id = await ready(c, U.analystA);
+      await staff(c, U.ownerA);
+      expect(await answer(c, id, 1, [{ question: Q1, answer: "Office until 5pm." }])).toBeNull();
+      expect(await attempt(c, "select public.review_audit_report($1, $2, 1, 'accept', 'ok')", [T1, id])).toBe("42501");
+      await staff(c, U.reviewerA);
+      expect(await attempt(c, "select public.review_audit_report($1, $2, 1, 'accept', 'ok')", [T1, id])).toBeNull();
+    }));
+
   it("whoever answered or asked for the update cannot approve; a reviewer who did neither can", () =>
     scenario(async (c) => {
       const id = await ready(c, U.analystA);
