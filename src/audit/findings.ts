@@ -53,7 +53,7 @@ export type Opportunity = z.infer<typeof OpportunitySchema> & { dt010_score: num
 /** Statements L01 may never make, whatever the evidence (AUD-M04-07/08/10/11). */
 const FORBIDDEN: [RegExp, string, RegExp?][] = [
   [/\$\s?\d|\b\d[\d,.]*\s?(?:dollars|usd)\b/i, "money amounts are not allowed in L01"],
-  [/\b(?:lost|losing|missed|missing out on)\s+(?:\w+\s+){0,2}(?:leads?|revenue|sales|customers|calls|business)\b/i, "claims of lost leads, sales or revenue are not allowed in L01"],
+  [/\b(?:lost|losing|missed|missing out on)\s+(?:\S+\s+){0,3}(?:leads?|revenue|sales|customers|calls|business)\b/i, "claims of lost leads, sales or revenue are not allowed in L01"],
   [/\b\d+(?:\.\d+)?\s?%/, "percentages are not allowed in L01 (no rates are measured)"],
   [/\bconversion rate\b(?!s? (?:is|are) (?:unknown|not measured))/i, "conversion rates are not measured in L01"],
   [/\b(?:ranks?|ranking|rankings)\b(?!.{0,40}\b(?:unknown|not (?:shown|measured|known)|cannot be (?:seen|known))\b)/i, "ranking is not observed in L01"],

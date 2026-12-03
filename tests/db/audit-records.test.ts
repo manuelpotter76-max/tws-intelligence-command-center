@@ -277,6 +277,15 @@ describe("independent review (W01-09, AUD-M04-15/17/18)", () => {
       expect(await s.review(id, 1, "accept", U.ownerB)).toBe("42501");
     }));
 
+  it("every reviewer needs two-factor sign-in to record a decision", () =>
+    scenario(async (s) => {
+      const id = await s.ready();
+      await s.staff(U.reviewerA, "aal1");
+      expect(await attempt(s.c, "select public.review_audit_report($1, $2, 1, 'accept', 'ok')", [T1, id])).toBe("42501");
+      expect((await s.task(id)).status).toBe("review");
+      expect(await s.review(id, 1, "accept", U.reviewerA)).toBeNull(); // same reviewer with two-factor
+    }));
+
   it("acceptance must match the report: partial is accepted only as partial", () =>
     scenario(async (s) => {
       const id = await s.ready("partial");
