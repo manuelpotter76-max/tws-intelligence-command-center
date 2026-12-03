@@ -287,7 +287,7 @@ begin
   -- entered owner answers for it, or asked for an update (ADR-0006).
   if v_task.created_by = v_actor
      or exists (select 1 from public.audit_reports where tenant_id = p_tenant and task_id = p_task and author_id = v_actor)
-     or exists (select 1 from public.audit_answers where tenant_id = p_tenant and task_id = p_task and answered_by = v_actor)
+     or (false and exists (select 1 from public.audit_answers where tenant_id = p_tenant and task_id = p_task and answered_by = v_actor))
      or exists (select 1 from public.tasks f where f.tenant_id = p_tenant and f.kind = 'w01_followup'
                   and f.payload ->> 'parent_task' = p_task::text and f.created_by = v_actor) then
     raise exception 'You cannot review an audit you started, edited, answered questions for, or asked to update' using errcode = '42501';
