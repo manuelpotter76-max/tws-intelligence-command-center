@@ -25,7 +25,7 @@ export async function runFollowup(claim: Claim, deps: WorkerDeps): Promise<RunRe
       return { status: "failed", reason: "no answers to use" };
     }
     const base = input.content;
-    const observations = { version: OBSERVE_VERSION, observations: base.observations, coverage: base.coverage };
+    const observations = { version: OBSERVE_VERSION as typeof OBSERVE_VERSION, observations: base.observations, coverage: base.coverage };
 
     const m = await db.methods(claim);
     const remaining = await db.recordUsage(claim, 0, "remaining before model call");
