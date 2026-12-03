@@ -70,19 +70,30 @@ describe("Anthropic adapter (fake network)", () => {
     expect(n.calls[0]!.url).toBe(ANTHROPIC_URL);
     expect(n.calls[0]!.init.headers["x-api-key"]).toBe(KEY);
     expect(n.calls[0]!.init.headers["anthropic-version"]).toBe("2023-06-01");
-    expect(JSON.parse(n.calls[0]!.init.body)).toEqual({ model: "claude-sonnet-5-5", max_tokens: 100, temperature: 0, system: "S", messages: [{ role: "user", content: "U" }] });
+    const body = JSON.parse(n.calls[0]!.init.body);
+    expect(body).toEqual({
+      model: "claude-sonnet-5-5",
+      max_tokens: 100,
+      thinking: { type: "between_tools" },
+      output_config: { effort: "medium" },
+      system: "S",
+      messages: [{ role: "user", content: "U" }],
+    });
+    // Sonnet 5.5 returns HTTP 400 for these (first live run, 2026-12-02).
+    for (const banned of ["temperature", "top_p", "top_k"]) expect(body).not.toHaveProperty(banned);
   });
 
-  it("errors never contain the key or the provider's message text", async () => {
+  it("errors explain what went wrong but never contain a key", async () => {
     for (const [status, retryable] of [[401, false], [429, true], [500, true], [529, true], [400, false]] as const) {
-      const n = net(status, { error: { type: "some_error", message: `bad key ${KEY} please` } });
+      const n = net(status, { error: { type: "some_error", message: `bad key ${KEY} and sk-ant-api03-OTHERKEY0000000000 please\nretry` } });
       const err = await anthropicProvider({ apiKey: KEY, fetchImpl: n.fetchImpl }).complete({ system: "", user: "x", maxOutputTokens: 10 }).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ModelError);
       const m = err as ModelError;
       expect(m.status).toBe(status);
       expect(m.retryable).toBe(retryable);
       expect(m.message).not.toContain(KEY);
-      expect(m.message).not.toContain("please");
+      expect(m.message).not.toContain("OTHERKEY");
+      expect(m.message).toContain(`HTTP ${status} (some_error: bad key [key] and [key] please retry)`);
       expect(JSON.stringify(m)).not.toContain(KEY);
     }
   });

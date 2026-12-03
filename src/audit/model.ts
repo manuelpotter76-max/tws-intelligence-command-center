@@ -43,6 +43,17 @@ export class ModelError extends Error {
   }
 }
 
+/** The provider's own error text, with anything key-like removed, kept short and on one line. */
+export function redact(message: string, key: string): string {
+  return message
+    .split(key)
+    .join("[key]")
+    .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[key]")
+    .replace(/\bsk-[A-Za-z0-9_-]{16,}/g, "[key]")
+    .replace(/\s+/g, " ")
+    .slice(0, 200);
+}
+
 export function costCents(inputTokens: number, outputTokens: number, price: { inputCentsPerMTok: number; outputCentsPerMTok: number } = PRICE): number {
   for (const n of [inputTokens, outputTokens]) {
     if (!Number.isSafeInteger(n) || n < 0) throw new RangeError("token counts must be whole numbers, zero or more");
@@ -89,7 +100,10 @@ export function anthropicProvider(opts: { apiKey: string; model?: string; fetchI
           body: JSON.stringify({
             model,
             max_tokens: req.maxOutputTokens,
-            temperature: 0,
+            // Sonnet 5.5 rejects temperature/top_p/top_k and always thinks. "between_tools" is its
+            // lowest thinking setting; thinking counts against max_tokens (Sonnet 5 migration guide).
+            thinking: { type: "between_tools" },
+            output_config: { effort: "medium" },
             system: req.system,
             messages: [{ role: "user", content: req.user }],
           }),
@@ -102,14 +116,16 @@ export function anthropicProvider(opts: { apiKey: string; model?: string; fetchI
       const raw = await res.text().catch(() => "");
       if (res.status !== 200) {
         const retryable = res.status === 429 || res.status === 529 || res.status >= 500;
-        let kind = "";
+        let detail = "";
         try {
-          const t = (JSON.parse(raw) as { error?: { type?: unknown } }).error?.type;
-          kind = typeof t === "string" ? ` (${t.slice(0, 60)})` : "";
+          const e = (JSON.parse(raw) as { error?: { type?: unknown; message?: unknown } }).error;
+          const type = typeof e?.type === "string" ? e.type.slice(0, 60) : "";
+          const msg = typeof e?.message === "string" ? redact(e.message, key) : "";
+          detail = type || msg ? ` (${[type, msg].filter(Boolean).join(": ")})` : "";
         } catch {
-          kind = "";
+          detail = "";
         }
-        throw new ModelError(`model provider returned HTTP ${res.status}${kind}`, res.status, retryable);
+        throw new ModelError(`model provider returned HTTP ${res.status}${detail}`, res.status, retryable);
       }
       let body: { content?: unknown; usage?: { input_tokens?: unknown; output_tokens?: unknown }; model?: unknown; stop_reason?: unknown };
       try {
