@@ -83,6 +83,12 @@ describe("Anthropic adapter (fake network)", () => {
     for (const banned of ["temperature", "top_p", "top_k"]) expect(body).not.toHaveProperty(banned);
   });
 
+  it("asks for structured output when a schema is given", async () => {
+    const n = net(200, { content: [{ type: "text", text: "{}" }], usage: { input_tokens: 1, output_tokens: 1 } });
+    await anthropicProvider({ apiKey: KEY, fetchImpl: n.fetchImpl }).complete({ system: "S", user: "U", maxOutputTokens: 100, schema: { type: "object" } });
+    expect(JSON.parse(n.calls[0]!.init.body).output_config).toEqual({ effort: "medium", format: { type: "json_schema", schema: { type: "object" } } });
+  });
+
   it("errors explain what went wrong but never contain a key", async () => {
     for (const [status, retryable] of [[401, false], [429, true], [500, true], [529, true], [400, false]] as const) {
       const n = net(status, { error: { type: "some_error", message: `bad key ${KEY} and sk-ant-api03-OTHERKEY0000000000 please\nretry` } });
@@ -232,9 +238,51 @@ describe("draftFindings", () => {
   });
 
   it("accepts a fenced JSON reply but nothing with extra prose", () => {
-    expect(parseOutput("```json\n" + good + "\n```")).not.toBeNull();
-    expect(parseOutput("Here you go: " + good)).toBeNull();
-    expect(parseOutput("{}")).toBeNull();
+    expect(parseOutput("```json\n" + good + "\n```").output).not.toBeNull();
+    expect(parseOutput("Here you go: " + good)).toEqual({ output: null, reason: expect.stringContaining("not valid JSON") });
+    expect(parseOutput("{}")).toEqual({ output: null, reason: "the reply is missing: findings, opportunities, unknowns" });
+  });
+
+  it("one malformed item is dropped and listed with the rule it broke; the rest are kept", () => {
+    const reply = JSON.stringify({
+      findings: [
+        finding({ evidence: [idOf(o, "phone_numbers")] }),
+        finding({ id: "F-2", claim: "x".repeat(450) }), // bad ID format and too long
+        { ...finding({ id: "F-03", evidence: [idOf(o, "phone_numbers")] }), class: "Observation", confidence: "HIGH" }, // capitalization is normalized
+      ],
+      opportunities: [opp({ impact: 9 })],
+      unknowns: ["Whether calls are answered is unknown.", "y".repeat(301)],
+    });
+    const p = parseOutput(reply);
+    expect(p.output).not.toBeNull();
+    if (!p.output) return;
+    expect(p.output.findings.map((f) => f.id)).toEqual(["F-01", "F-03"]);
+    expect(p.output.unknowns).toEqual(["Whether calls are answered is unknown."]);
+    const text = JSON.stringify(p.problems);
+    expect(p.problems.map((x) => x.item)).toEqual(["F-2", "O-01", "unknown #2"]);
+    expect(text).toContain("did not match the required format");
+    expect(text).toMatch(/claim|id/);
+    expect(text).not.toContain("x".repeat(50)); // reasons never repeat the reply's text
+    const d = validateDraft(p.output, o, KNOW, p.problems);
+    expect(d.dropped.slice(0, 3).map((x) => x.item)).toEqual(["F-2", "O-01", "unknown #2"]);
+  });
+
+  it("sends the reply structure to the provider as a JSON schema", () => {
+    const req = buildRequest(o, KNOW);
+    const schema = req.schema as { additionalProperties: boolean; required: string[] };
+    expect(schema.additionalProperties).toBe(false);
+    expect(schema.required).toEqual(["findings", "opportunities", "unknowns"]);
+  });
+
+  it("explains why a reply was unusable", async () => {
+    const p = fakeProvider([{ text: "{\"findings\": [", stopReason: "max_tokens" }, { text: "[]" }]);
+    const r = await draftFindings({ observations: o, knowledge: KNOW, provider: p, remainingCents: 100, charge: async () => true });
+    expect(r.outcome).toBe("invalid_output");
+    expect(r.reason).toBe("the model reply did not match the required format: the reply was not a JSON object");
+    const p2 = fakeProvider([{ text: "{\"findings\": [", stopReason: "max_tokens" }]);
+    const r2 = await draftFindings({ observations: o, knowledge: KNOW, provider: p2, remainingCents: 100, charge: async () => true, maxAttempts: 1 });
+    expect(r2.reason).toContain("not valid JSON");
+    expect(r2.reason).toContain("stop reason max_tokens");
   });
 
   it("retries once on an invalid reply, then gives up, charging both calls", async () => {

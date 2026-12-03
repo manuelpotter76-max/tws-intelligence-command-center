@@ -91,22 +91,115 @@ export function dt010Score(o: { impact: number | null; feasibility: number | nul
   return o.impact !== null && o.feasibility !== null && o.confidence !== null ? o.impact * o.feasibility * o.confidence : null;
 }
 
-/** Parse the reply. Accepts bare JSON or one fenced JSON block, nothing else. */
-export function parseOutput(text: string): ModelOutput | null {
+/**
+ * The reply structure, sent to the provider as a JSON Schema (structured
+ * outputs). Length and range limits are stated in descriptions because the
+ * API does not enforce them; the code below enforces them.
+ */
+const str = (description: string) => ({ type: "string", description });
+const strings = (description: string) => ({ type: "array", items: { type: "string" }, description });
+const score = { type: ["integer", "null"], description: "1 to 5, or null when there is no basis" };
+const obj = (properties: Record<string, object>) => ({
+  type: "object",
+  additionalProperties: false,
+  required: Object.keys(properties),
+  properties,
+});
+export const OUTPUT_JSON_SCHEMA = obj({
+  findings: {
+    type: "array",
+    description: "At most 20 findings.",
+    items: obj({
+      id: str("F-01, F-02 and so on: F, a hyphen and two digits"),
+      claim: str("5 to 400 characters"),
+      class: { type: "string", enum: ["observation", "reported", "inference", "hypothesis", "unknown"] },
+      evidence: strings("Evidence IDs such as E-03, at most 20"),
+      confidence: { type: "string", enum: ["low", "medium", "high"] },
+      rationale: str("At most 600 characters"),
+      alternatives: strings("Other explanations, at most 5, each at most 300 characters"),
+      knowledge_refs: strings("Library IDs that were provided, at most 5"),
+    }),
+  },
+  opportunities: {
+    type: "array",
+    description: "At most 10.",
+    items: obj({
+      id: str("O-01, O-02 and so on"),
+      findings: strings("Finding IDs this rests on, 1 to 10"),
+      action: str("5 to 300 characters"),
+      customer_consequence_hypothesis: str("At most 400 characters"),
+      validation: str("How to check it worked, at most 300 characters"),
+      impact: score,
+      feasibility: score,
+      confidence: score,
+      rationale: str("At most 600 characters"),
+    }),
+  },
+  unknowns: strings("At most 15, each at most 300 characters"),
+});
+
+const issueText = (e: z.ZodError) =>
+  e.issues
+    .slice(0, 3)
+    .map((i) => `${i.path.join(".") || "item"}: ${i.message}`)
+    .join("; ")
+    .slice(0, 300);
+const lower = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : v);
+
+export type ParseResult = { output: ModelOutput; problems: ValidationProblem[] } | { output: null; reason: string };
+
+/**
+ * Parse the reply. Accepts bare JSON or one fenced JSON block, nothing else.
+ * Each finding, next step and unknown is checked on its own: one malformed
+ * item is dropped and listed, the rest are kept. The listed reasons name the
+ * field and the rule, never page text.
+ */
+export function parseOutput(text: string): ParseResult {
   const t = text.trim();
   const fenced = /^```(?:json)?\s*\n([\s\S]*)\n```$/.exec(t);
+  let data: unknown;
   try {
-    const r = OutputSchema.safeParse(JSON.parse(fenced ? fenced[1]! : t));
-    return r.success ? r.data : null;
+    data = JSON.parse(fenced ? fenced[1]! : t);
   } catch {
-    return null;
+    return { output: null, reason: `the reply was not valid JSON (${t.length} characters)` };
   }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return { output: null, reason: "the reply was not a JSON object" };
+  const o = data as Record<string, unknown>;
+  const missing = ["findings", "opportunities", "unknowns"].filter((k) => !Array.isArray(o[k]));
+  if (missing.length) return { output: null, reason: `the reply is missing: ${missing.join(", ")}` };
+
+  const problems: ValidationProblem[] = [];
+  const take = <T>(list: unknown[], max: number, label: string, schema: z.ZodType<T>, prep: (v: unknown) => unknown = (v) => v): T[] => {
+    const out: T[] = [];
+    list.forEach((raw, i) => {
+      const name = (raw as { id?: unknown })?.id;
+      const item = typeof name === "string" && name.length <= 10 ? name : `${label} #${i + 1}`;
+      if (i >= max) {
+        problems.push({ item, problem: `more than ${max} ${label}s; the extra ones were not used` });
+        return;
+      }
+      const r = schema.safeParse(prep(raw));
+      if (r.success) out.push(r.data);
+      else problems.push({ item, problem: `did not match the required format (${issueText(r.error)})` });
+    });
+    return out;
+  };
+  const prepFinding = (v: unknown) =>
+    v && typeof v === "object" ? { ...(v as object), class: lower((v as { class?: unknown }).class), confidence: lower((v as { confidence?: unknown }).confidence) } : v;
+  return {
+    output: {
+      findings: take(o.findings as unknown[], 20, "finding", FindingSchema, prepFinding),
+      opportunities: take(o.opportunities as unknown[], 10, "next step", OpportunitySchema),
+      unknowns: take(o.unknowns as unknown[], 15, "unknown", z.string().min(1).max(300)),
+    },
+    problems,
+  };
 }
 
-export function validateDraft(out: ModelOutput, obs: ObservationSet, knowledge: KnowledgeRef[]): ValidatedDraft {
+export function validateDraft(out: ModelOutput, obs: ObservationSet, knowledge: KnowledgeRef[], formatProblems: ValidationProblem[] = []): ValidatedDraft {
   const byId = new Map(obs.observations.map((o) => [o.id, o]));
   const allowedRefs = new Set(knowledge.map((k) => k.entryId));
-  const dropped: ValidationProblem[] = [];
+  const dropped: ValidationProblem[] = [...formatProblems];
   const findings: Finding[] = [];
   const seen = new Set<string>();
 
@@ -193,7 +286,7 @@ export function buildRequest(obs: ObservationSet, knowledge: KnowledgeRef[], max
     safe(knowledge.map((k) => ({ id: k.entryId, status: k.status, excerpt: k.excerpt.slice(0, 600) }))),
     "</library_methods>",
   ].join("\n");
-  return { system: SYSTEM_PROMPT, user, maxOutputTokens };
+  return { system: SYSTEM_PROMPT, user, maxOutputTokens, schema: OUTPUT_JSON_SCHEMA };
 }
 
 export interface DraftResult {
@@ -221,6 +314,7 @@ export async function draftFindings(args: {
   const req = buildRequest(args.observations, args.knowledge);
   const calls: DraftResult["calls"] = [];
   let remaining = args.remainingCents;
+  let lastReason = "no reply";
   const attempts = Math.min(args.maxAttempts ?? 2, 2);
   for (let i = 0; i < attempts; i++) {
     if (worstCaseCents(req) > remaining) {
@@ -240,7 +334,10 @@ export async function draftFindings(args: {
       return { outcome: "budget", draft: null, calls, reason: "usage could not be recorded within the budget" };
     }
     const parsed = parseOutput(res.text);
-    if (parsed) return { outcome: "drafted", draft: validateDraft(parsed, args.observations, args.knowledge), calls, reason: null };
+    if (parsed.output) {
+      return { outcome: "drafted", draft: validateDraft(parsed.output, args.observations, args.knowledge, parsed.problems), calls, reason: null };
+    }
+    lastReason = `${parsed.reason}${res.stopReason && res.stopReason !== "end_turn" ? `, stop reason ${res.stopReason}` : ""}`;
   }
-  return { outcome: "invalid_output", draft: null, calls, reason: "the model reply did not match the required format" };
+  return { outcome: "invalid_output", draft: null, calls, reason: `the model reply did not match the required format: ${lastReason}` };
 }
