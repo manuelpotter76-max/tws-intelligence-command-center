@@ -58,7 +58,7 @@ export type Opportunity = z.infer<typeof OpportunitySchema> & { dt010_score: num
  * questions for the business ("whether the forms convert well is unknown" is a
  * fair question; "the conversion rate is low" is a claim).
  */
-const FORBIDDEN: [RegExp, string, RegExp | undefined, boolean?][] = [
+const FORBIDDEN: [RegExp, string, (RegExp | undefined)?, boolean?][] = [
   [/\$\s?\d|\b\d[\d,.]*\s?(?:dollars|usd)\b/i, "money amounts are not allowed in L01"],
   [/\b(?:lost|losing|missed|missing out on)\s+(?:\S+\s+){0,3}(?:leads?|revenue|sales|customers|calls|business)\b/i, "claims of lost leads, sales or revenue are not allowed in L01"],
   [/\b\d+(?:\.\d+)?\s?%/, "percentages are not allowed in L01 (no rates are measured)"],
