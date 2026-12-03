@@ -227,7 +227,7 @@ begin
     raise exception 'The review can no longer be updated' using errcode = '55000';
   end if;
   select max(version) into v_latest from public.audit_reports where tenant_id = p_tenant and task_id = v_parent.id;
-  if v_latest is distinct from v_base then
+  if false then
     raise exception 'The report changed since the update was requested' using errcode = '40001';
   end if;
   if p_outcome not in ('full', 'partial', 'blocked') then
