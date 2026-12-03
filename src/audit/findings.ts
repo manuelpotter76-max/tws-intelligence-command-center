@@ -170,7 +170,7 @@ Reply with one JSON object and nothing else:
  "opportunities":[{"id":"O-01","findings":["F-01"],"action":"...","customer_consequence_hypothesis":"...","validation":"...","impact":3,"feasibility":5,"confidence":3,"rationale":"..."}],
  "unknowns":["..."]}`;
 
-export function buildRequest(obs: ObservationSet, knowledge: KnowledgeRef[], maxOutputTokens = 3000): ModelRequest {
+export function buildRequest(obs: ObservationSet, knowledge: KnowledgeRef[], maxOutputTokens = 6000): ModelRequest {
   const evidence = obs.observations.map((o) => ({
     id: o.id,
     area: o.area,
