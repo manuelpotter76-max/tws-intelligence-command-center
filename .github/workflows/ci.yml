@@ -30,6 +30,9 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+      - name: Worker build and typecheck (same steps Vercel runs for tws-audit-worker)
+        working-directory: worker
+        run: npm install --no-audit --no-fund && npm run vercel-build && npm run typecheck
       - name: Dependency audit (high and critical)
         run: npm audit --omit=dev --audit-level=high
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FetchResult } from "@/audit/fetch";
 import { fakeProvider, ModelError } from "@/audit/model";
 import { parseEnv } from "@/lib/env";
@@ -217,6 +217,18 @@ describe("worker settings and entry point", () => {
     const web = { APP_ENV: "test", NEXT_PUBLIC_SUPABASE_URL: "https://qsrhjmutyhxjhejvcgqj.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "a".repeat(40) };
     expect(() => parseEnv({ ...web, AUDIT_MODEL_KEY: "x".repeat(30) })).toThrow("AUDIT_MODEL_KEY must not be set");
     expect(() => parseEnv({ ...web, WORKER_DATABASE_URL: "postgresql://x" })).toThrow("WORKER_DATABASE_URL must not be set");
+  });
+
+  it("logs which setting is wrong by name only, never its value", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const secretUrl = "postgresql://postgres.qsrhjmutyhxjhejvcgqj:very-secret-pw@host:5432/postgres";
+    expect((await tick("x", { ...good, WORKER_DATABASE_URL: secretUrl, AUDIT_MODEL_KEY: "short-key" })).http).toBe(503);
+    const logged = spy.mock.calls.flat().join(" ");
+    spy.mockRestore();
+    expect(logged).toContain("WORKER_DATABASE_URL must use the audit_worker login");
+    expect(logged).toContain("AUDIT_MODEL_KEY is missing");
+    expect(logged).not.toContain("very-secret-pw");
+    expect(logged).not.toContain("short-key");
   });
 
   it("checks the cron secret exactly", () => {
