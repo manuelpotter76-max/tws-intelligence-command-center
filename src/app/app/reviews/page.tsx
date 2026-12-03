@@ -1,7 +1,7 @@
 import { TASK_LABEL } from "@/audit/report";
 import { requireStaff, tenantsFor } from "@/lib/auth";
 import { TenantPicker } from "../tenant-picker";
-import { startReview } from "./actions";
+import { setBudget, startReview } from "./actions";
 
 type Task = {
   id: string;
@@ -15,7 +15,7 @@ type Task = {
 };
 const fmt = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" });
 
-export default async function Reviews({ searchParams }: { searchParams: Promise<{ t?: string; e?: string }> }) {
+export default async function Reviews({ searchParams }: { searchParams: Promise<{ t?: string; e?: string; msg?: string }> }) {
   const sp = await searchParams;
   const { supabase, user } = await requireStaff();
   const { tenants, current } = await tenantsFor(supabase, sp.t);
@@ -53,6 +53,11 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
       {sp.e && (
         <p className="error" role="alert">
           {sp.e}
+        </p>
+      )}
+      {sp.msg && (
+        <p className="notice" role="status">
+          {sp.msg}
         </p>
       )}
 
@@ -94,6 +99,32 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
             </form>
           )}
         </>
+      )}
+
+      {roles.includes("owner") && (
+        <details style={{ marginTop: 16 }} open={perTask === undefined}>
+          <summary style={{ cursor: "pointer" }}>AI spending limits for this workspace</summary>
+          <form action={setBudget} className="panel" style={{ marginTop: 8 }}>
+            <input type="hidden" name="tenant" value={current.id} />
+            <div className="row">
+              <div>
+                <label htmlFor="monthly">Monthly limit (USD)</label>
+                <input id="monthly" name="monthly" type="number" min={0} max={500} step={1} defaultValue={budget ? (budget.monthly_cap_cents as number) / 100 : 25} required />
+              </div>
+              <div>
+                <label htmlFor="perReview">Per review limit (USD)</label>
+                <input id="perReview" name="perReview" type="number" min={0} max={25} step={0.05} defaultValue={budget ? (budget.per_task_cap_cents as number) / 100 : 1} required />
+              </div>
+            </div>
+            <p className="muted" style={{ fontSize: 13 }}>
+              The app stops a review before it can go over either limit. Agreed starting point: $25 a month and $1 per review. Keep the
+              Anthropic account&apos;s own $50 monthly limit as a backstop. Owner only; changes are logged.
+            </p>
+            <button className="secondary" type="submit">
+              Save limits
+            </button>
+          </form>
+        </details>
       )}
 
       <h2>Reviews</h2>

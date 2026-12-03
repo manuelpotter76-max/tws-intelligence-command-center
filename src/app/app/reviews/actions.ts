@@ -128,3 +128,20 @@ export async function reviseReview(form: FormData) {
   if (error) go(`/app/reviews/${task}`, { t: tenant, e: message(error.code) });
   go(`/app/reviews/${task}`, { t: tenant, msg: `Saved as version ${base + 1}. It goes back to review; any earlier approval no longer applies.` });
 }
+
+export async function setBudget(form: FormData) {
+  const tenant = String(form.get("tenant") ?? "");
+  const p = z
+    .object({ tenant: z.uuid(), monthly: z.coerce.number().min(0).max(500), perReview: z.coerce.number().min(0).max(25) })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) go("/app/reviews", { t: tenant, e: "Monthly limit must be $0 to $500 and the per-review limit $0 to $25." });
+  if (p.data.perReview > p.data.monthly) go("/app/reviews", { t: tenant, e: "The per-review limit can't be more than the monthly limit." });
+  const { supabase } = await requireStaff();
+  const { error } = await supabase.rpc("set_budget", {
+    p_tenant: p.data.tenant,
+    p_monthly_cents: Math.round(p.data.monthly * 100),
+    p_per_task_cents: Math.round(p.data.perReview * 100),
+  });
+  revalidatePath("/app/reviews");
+  go("/app/reviews", error ? { t: tenant, e: message(error.code) } : { t: tenant, msg: "Budget saved." });
+}
