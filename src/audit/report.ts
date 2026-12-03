@@ -20,6 +20,9 @@ export interface ReportContent {
   model?: { provider: string; calls: { inputTokens: number; outputTokens: number; cents: number }[] };
   limitations: string[];
   corrections?: { version: number; note: string }[];
+  /** L02: owner answers this version used (ADR-0006). */
+  answers?: { id: string; question: string; answer: string }[];
+  based_on_version?: number;
 }
 
 export const STATUS_LABEL: Record<Status, string> = {

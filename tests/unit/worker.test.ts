@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { FetchResult } from "@/audit/fetch";
 import { fakeProvider, ModelError } from "@/audit/model";
 import { parseEnv } from "@/lib/env";
-import { choosePages, runAudit, WorkerStop, type Claim, type WorkerDb } from "@/worker/audit";
+import { choosePages, runAudit, WorkerStop, type Claim, type FollowupInput, type WorkerDb } from "@/worker/audit";
+import { runFollowup } from "@/worker/followup";
+import { buildPreview } from "@/audit/preview";
+import { SAMPLE_SITES } from "@/app/app/reviews/preview/samples";
 import { authorized, parseWorkerEnv, tick } from "@/worker/tick";
 
 // M4-6 worker flow with a fake database, fake websites and a fake model. Nothing real is contacted.
@@ -55,6 +58,15 @@ function fakeDb(over: Partial<WorkerDb> = {}) {
     },
     async complete(_c, status) {
       log.push(`complete ${status}`);
+    },
+    async followupInput() {
+      log.push("followup input");
+      return null;
+    },
+    async saveFollowup(_c, outcome, content) {
+      log.push(`followup saved ${outcome}`);
+      draft = { outcome, content: content as Record<string, unknown> };
+      return true;
     },
     ...over,
   };
@@ -248,5 +260,55 @@ describe("worker settings and entry point", () => {
     expect(connects).toBe(0);
     expect(await tick(`Bearer ${good.CRON_SECRET}`, good, { connect, provider: fakeProvider([]) })).toEqual({ http: 200, body: { claimed: false } });
     expect(connects).toBe(1);
+  });
+});
+
+describe("L02 update with owner answers (ADR-0006)", () => {
+  const base = buildPreview("plumbing-home", SAMPLE_SITES["plumbing-home"]!.html).content;
+  const input = (over: Partial<FollowupInput> = {}): FollowupInput => ({
+    parentTask: "task-1",
+    baseVersion: 1,
+    baseOutcome: "full",
+    content: base,
+    answers: [{ id: "A-01", question: "Whether calls are answered during business hours is unknown.", answer: "Calls go to the office until 5pm, then to a cell phone." }],
+    ...over,
+  });
+  const fu = (over: Partial<Claim> = {}) => claim({ kind: "w01_followup", payload: {}, ...over });
+  const reply = JSON.stringify({
+    findings: [{ id: "F-01", claim: "The owner says calls go to the office until 5pm, then to a cell phone.", class: "reported", evidence: ["A-01"], confidence: "medium", rationale: "Owner answer.", alternatives: [], knowledge_refs: [] }],
+    opportunities: [],
+    unknowns: [],
+  });
+
+  it("drafts from the stored evidence plus the answers, saves the next version, and never reads the website", async () => {
+    const f = fakeDb({ followupInput: async () => input() });
+    const s = site();
+    const p = fakeProvider([{ text: reply, inputTokens: 10_000, outputTokens: 2_000 }]);
+    const r = await runFollowup(fu(), { db: f.db, ...s, provider: p });
+    expect(r).toMatchObject({ status: "review", outcome: "full", cents: 4, draft: "drafted" });
+    expect(s.fetched).toEqual([]);
+    expect(p.requests[0]!.user).toContain("<owner_answers>");
+    expect(p.requests[0]!.user).toContain("Calls go to the office until 5pm");
+    expect(f.log.slice(-2)).toEqual(["followup saved full", "complete completed"]);
+    const c = f.draft!.content as { answers: unknown[]; based_on_version: number; limitations: string[]; draft: { findings: unknown[] } };
+    expect(c.answers).toHaveLength(1);
+    expect(c.based_on_version).toBe(1);
+    expect(c.limitations[0]).toContain("not verified facts");
+    expect(c.draft.findings).toHaveLength(1);
+  });
+
+  it("a failed AI update saves nothing and leaves the review as it was", async () => {
+    const f = fakeDb({ followupInput: async () => input() });
+    const r = await runFollowup(fu(), { db: f.db, ...site(), provider: fakeProvider([new ModelError("model provider returned HTTP 529", 529, true)]) });
+    expect(r.status).toBe("failed");
+    expect(f.log).not.toContain("followup saved full");
+    expect(f.log).toContain("complete failed");
+  });
+
+  it("stops if the requester lost access, and refuses when there are no answers", async () => {
+    const gone = fakeDb({ followupInput: async () => null });
+    expect(await runFollowup(fu(), { db: gone.db, ...site(), provider: fakeProvider([]) })).toEqual({ status: "stopped", why: "revoked" });
+    const none = fakeDb({ followupInput: async () => input({ answers: [] }) });
+    expect(await runFollowup(fu(), { db: none.db, ...site(), provider: fakeProvider([]) })).toEqual({ status: "failed", reason: "no answers to use" });
   });
 });

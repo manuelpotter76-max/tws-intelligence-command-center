@@ -49,7 +49,7 @@ select 'policies ' || count(*) from pg_policies where schemaname = 'public';
 select 'worker_functions ' || count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'worker';
 select 'append_only_triggers ' || count(*) from pg_trigger where tgname in ('audit_events_append_only', 'usage_ledger_append_only', 'retrieval_runs_append_only',
   'import_batches_append_only', 'metric_events_append_only', 'metric_results_append_only', 'calculation_runs_append_only',
-  'audit_pages_append_only', 'audit_reports_append_only', 'audit_reviews_append_only');
+  'audit_pages_append_only', 'audit_reports_append_only', 'audit_reviews_append_only', 'audit_answers_append_only');
 select 'knowledge_immutable_triggers ' || count(*) from pg_trigger where tgname in ('documents_immutable', 'entries_immutable', 'chunks_immutable', 'snapshots_lock');
 select 'knowledge_rows ' || (select count(*) from knowledge.chunks) + (select count(*) from knowledge.entries);
 select 'knowledge_pointer ' || coalesce((select snapshot_id::text from knowledge.active_pointer), 'none');
@@ -58,6 +58,6 @@ cat "$WORK/security-check.txt"
 grep -q '^tables_without_rls 0$' "$WORK/security-check.txt" || { echo "FAIL: a table lost row level security"; exit 1; }
 grep -q '^policies 0$' "$WORK/security-check.txt" && { echo "FAIL: no policies restored"; exit 1; }
 grep -q '^worker_functions 0$' "$WORK/security-check.txt" && { echo "FAIL: worker functions missing"; exit 1; }
-grep -q '^append_only_triggers 10$' "$WORK/security-check.txt" || { echo "FAIL: append-only protection missing"; exit 1; }
+grep -q '^append_only_triggers 11$' "$WORK/security-check.txt" || { echo "FAIL: append-only protection missing"; exit 1; }
 grep -q '^knowledge_immutable_triggers 4$' "$WORK/security-check.txt" || { echo "FAIL: knowledge immutability missing"; exit 1; }
 echo "RESTORE DRILL PASSED"

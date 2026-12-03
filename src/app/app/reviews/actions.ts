@@ -145,3 +145,37 @@ export async function setBudget(form: FormData) {
   revalidatePath("/app/reviews");
   go("/app/reviews", error ? { t: tenant, e: message(error.code) } : { t: tenant, msg: "Budget saved." });
 }
+
+export async function saveAnswers(form: FormData) {
+  const tenant = String(form.get("tenant") ?? "");
+  const task = String(form.get("task") ?? "");
+  const version = Number(form.get("version"));
+  const questions = form.getAll("question").map(String);
+  const answers = questions
+    .map((question, i) => ({ question, answer: String(form.get(`answer-${i}`) ?? "").trim() }))
+    .filter((a) => a.answer.length > 0);
+  if (answers.length === 0) go(`/app/reviews/${task}`, { t: tenant, e: "Type at least one answer." });
+  if (answers.some((a) => a.answer.length > 2000)) go(`/app/reviews/${task}`, { t: tenant, e: "Each answer can be at most 2,000 characters." });
+  const { supabase } = await requireStaff();
+  const { data, error } = await supabase.rpc("save_audit_answers", { p_tenant: tenant, p_task: task, p_version: version, p_answers: answers });
+  revalidatePath(`/app/reviews/${task}`);
+  if (error) go(`/app/reviews/${task}`, { t: tenant, e: error.code === "22023" ? error.message : message(error.code) });
+  go(`/app/reviews/${task}`, { t: tenant, msg: `Saved ${data as number} answer(s). Use "Update recommendations" when you're ready.` });
+}
+
+export async function requestUpdate(form: FormData) {
+  const tenant = String(form.get("tenant") ?? "");
+  const task = String(form.get("task") ?? "");
+  const dollars = Number(form.get("dollars"));
+  if (!(dollars >= 0.05 && dollars <= 25)) go(`/app/reviews/${task}`, { t: tenant, e: "The AI budget must be $0.05 to $25." });
+  const { supabase } = await requireStaff();
+  const { error } = await supabase.rpc("request_audit_update", {
+    p_tenant: tenant,
+    p_task: task,
+    p_idempotency_key: `upd-${randomUUID()}`,
+    p_budget_cents: Math.round(dollars * 100),
+  });
+  revalidatePath(`/app/reviews/${task}`);
+  if (error) go(`/app/reviews/${task}`, { t: tenant, e: error.code === "55000" ? error.message : message(error.code) });
+  go(`/app/reviews/${task}`, { t: tenant, msg: "Update queued. The worker usually starts within a minute or two; refresh to see the new version." });
+}
