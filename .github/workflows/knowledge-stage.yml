@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check secrets
         env:
           SOURCE_TOKEN: ${{ secrets.KNOWLEDGE_SOURCE_TOKEN }}
@@ -27,7 +27,7 @@ jobs:
           [ -n "$SOURCE_TOKEN" ] || { echo "::error::Secret KNOWLEDGE_SOURCE_TOKEN is not set. See docs/runbook.md, 'Knowledge source token'."; exit 1; }
           [ -n "$DB" ] || { echo "::error::Secret SUPABASE_DB_URL is not set."; exit 1; }
       - name: Check out the pinned source commit (read-only token)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: manuelpotter76-max/tws-marketing-intelligence
           ref: 96a408af4c094d40bb99fc3bfe9b5d0ece832813
