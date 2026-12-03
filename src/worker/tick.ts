@@ -70,8 +70,15 @@ export async function tick(
   seams: { connect?: (url: string) => Promise<{ query: pg.Client["query"]; end(): Promise<void> }>; provider?: ModelProvider } = {},
 ): Promise<TickResult> {
   const parsed = parseWorkerEnv(src);
-  if (!parsed.ok) return { http: 503, body: { claimed: false, error: "worker is not configured" } };
-  if (!authorized(authHeader, parsed.env.cronSecret)) return { http: 401, body: { claimed: false, error: "unauthorized" } };
+  if (!parsed.ok) {
+    // Problems name the setting, never its value, so this is safe to log.
+    console.error(`tws-audit-worker: not configured: ${parsed.problems.join("; ")}`);
+    return { http: 503, body: { claimed: false, error: "worker is not configured" } };
+  }
+  if (!authorized(authHeader, parsed.env.cronSecret)) {
+    console.warn("tws-audit-worker: refused a call without the right cron secret");
+    return { http: 401, body: { claimed: false, error: "unauthorized" } };
+  }
 
   const connect =
     seams.connect ??
@@ -85,7 +92,10 @@ export async function tick(
   const client = await connect(parsed.env.databaseUrl);
   try {
     const claim = await claimTask(client, `vercel-${process.env.VERCEL_REGION ?? "local"}-${Date.now()}`, LEASE_SECONDS);
-    if (!claim) return { http: 200, body: { claimed: false } };
+    if (!claim) {
+      console.log("tws-audit-worker: queue empty");
+      return { http: 200, body: { claimed: false } };
+    }
     const provider = seams.provider ?? anthropicProvider({ apiKey: parsed.env.modelKey, timeoutMs: 120_000 });
     const result = await runAudit(claim, {
       db: pgWorkerDb(client),
@@ -94,6 +104,7 @@ export async function tick(
       provider,
       signal: AbortSignal.timeout(RUN_BUDGET_MS),
     });
+    console.log(`tws-audit-worker: task ${claim.taskId} -> ${JSON.stringify(result)}`);
     return { http: 200, body: { claimed: true, result } };
   } finally {
     await client.end().catch(() => undefined);
