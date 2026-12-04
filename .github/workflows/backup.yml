@@ -45,7 +45,7 @@ jobs:
           cp backup-out/row-counts.txt backup-out/taken-at.txt encrypted/
           (cd encrypted && sha256sum backup.tar.gz.gpg > backup.sha256)
           sudo rm -rf backup-out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: db-backup-${{ github.run_number }}
           path: encrypted/
